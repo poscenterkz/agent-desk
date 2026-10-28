@@ -3,7 +3,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Button, Card, Input, Select, Switch, TagInput, Textarea, buttonClasses } from '@/components/ui';
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  Input,
+  Select,
+  Switch,
+  TagInput,
+  Textarea,
+  buttonClasses,
+} from '@/components/ui';
 import { WhatsAppPanel } from './whatsapp-panel';
 import { defaultAgent, normalizeAgent } from '@/lib/agent';
 import { api } from '@/lib/api';
@@ -101,6 +111,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
   const [initial, setInitial] = useState<AgentInput>(defaultAgent);
   const [loading, setLoading] = useState(Boolean(agentId));
   const [saving, setSaving] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [error, setError] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [loadError, setLoadError] = useState('');
@@ -207,15 +218,13 @@ export function AgentForm({ agentId }: { agentId?: string }) {
   }
 
   async function remove() {
-    if (!agentId || !window.confirm('Удалить агента?')) return;
+    if (!agentId) return;
     setSaving(true);
-    setError('');
     try {
       await api.deleteAgent(agentId);
       setInitial(agent);
       router.replace('/dashboard/agents');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось удалить агента');
+    } finally {
       setSaving(false);
     }
   }
@@ -246,7 +255,12 @@ export function AgentForm({ agentId }: { agentId?: string }) {
           <div className="flex flex-wrap gap-2">
             {agentId && (
               <>
-                <Button type="button" variant="danger" disabled={saving} onClick={() => void remove()}>
+                <Button
+                  type="button"
+                  variant="danger"
+                  disabled={saving}
+                  onClick={() => setDeleteConfirmOpen(true)}
+                >
                   Удалить
                 </Button>
                 <Link href={`/dashboard/simulator?agentId=${encodeURIComponent(agentId)}`}
@@ -614,6 +628,15 @@ export function AgentForm({ agentId }: { agentId?: string }) {
           <WhatsAppPanel agentId={agentId} />
         </div>
       </form>
+      <ConfirmDialog
+        open={deleteConfirmOpen}
+        title="Удалить агента?"
+        description="Вы уверены, что хотите удалить этого агента?"
+        confirmLabel="Удалить"
+        busyLabel="Удаление…"
+        onOpenChange={setDeleteConfirmOpen}
+        onConfirm={remove}
+      />
     </div>
   );
 }

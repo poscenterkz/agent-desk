@@ -103,9 +103,16 @@ export function ChatView({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant={dialog.isPaused ? 'primary' : 'warn'} disabled={pauseBusy} onClick={onPause}>
-            {dialog.isPaused ? 'Вернуть ИИ' : 'Поставить ИИ на паузу'}
-          </Button>
+          {!dialog.isBanned && (
+            <Button
+              type="button"
+              variant={dialog.isPaused ? 'primary' : 'warn'}
+              disabled={pauseBusy}
+              onClick={onPause}
+            >
+              {dialog.isPaused ? 'Вернуть ИИ' : 'Поставить ИИ на паузу'}
+            </Button>
+          )}
           <Button type="button" variant="ghost" onClick={onDetails} className="xl:hidden">О диалоге</Button>
         </div>
       </header>

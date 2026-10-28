@@ -66,17 +66,15 @@ export class OrchestratorService implements OnModuleInit {
     }
 
     // 2. Durable PostgreSQL Idempotency & Stalled Recovery Check (Item 3)
-    const existingDedup = this.prisma.inboundDeduplication?.findUnique
-      ? await this.prisma.inboundDeduplication.findUnique({
-          where: {
-            organizationId_channelType_externalMessageId: {
-              organizationId: agent.organizationId,
-              channelType: 'whatsapp',
-              externalMessageId,
-            },
-          },
-        })
-      : null;
+    const existingDedup = await this.prisma.inboundDeduplication.findUnique({
+      where: {
+        organizationId_channelType_externalMessageId: {
+          organizationId: agent.organizationId,
+          channelType: 'whatsapp',
+          externalMessageId,
+        },
+      },
+    });
 
     if (existingDedup) {
       const isProcessed = existingDedup.status === 'PROCESSED';
@@ -93,13 +91,11 @@ export class OrchestratorService implements OnModuleInit {
       this.logger.warn(
         `Reprocessing stalled inbound message: ${externalMessageId} (age: ${Math.round(ageMs / 1000)}s > 60s)`,
       );
-      if (this.prisma.inboundDeduplication?.update) {
-        await this.prisma.inboundDeduplication.update({
-          where: { id: existingDedup.id },
-          data: { receivedAt: new Date() },
-        });
-      }
-    } else if (this.prisma.inboundDeduplication?.create) {
+      await this.prisma.inboundDeduplication.update({
+        where: { id: existingDedup.id },
+        data: { receivedAt: new Date() },
+      });
+    } else {
       try {
         await this.prisma.inboundDeduplication.create({
           data: {
@@ -116,6 +112,32 @@ export class OrchestratorService implements OnModuleInit {
         }
         throw err;
       }
+    }
+
+    // Check if an existing dialog for this agent and phone is banned BEFORE upsert
+    // (so that banned messages do not touch lastMessageAt or clientName)
+    const existingDialog = await this.prisma.dialog.findUnique({
+      where: {
+        agentId_clientPhone: {
+          agentId,
+          clientPhone: senderPhone,
+        },
+      },
+    });
+
+    if (existingDialog?.isBanned) {
+      this.logger.warn(`Inbound message rejected: Dialog ${existingDialog.id} is banned`);
+      await this.prisma.inboundDeduplication.update({
+        where: {
+          organizationId_channelType_externalMessageId: {
+            organizationId: agent.organizationId,
+            channelType: 'whatsapp',
+            externalMessageId,
+          },
+        },
+        data: { status: 'PROCESSED' },
+      });
+      return { status: 'DIALOG_BANNED', dialogId: existingDialog.id };
     }
 
     const trimmedSenderName = senderName && senderName.trim().length > 0 ? senderName.trim() : undefined;
@@ -145,36 +167,16 @@ export class OrchestratorService implements OnModuleInit {
       },
     });
 
-    // Ban check: incoming message to a banned dialog is NOT saved and returns DIALOG_BANNED (Stage 5 Item 6)
-    if (dialog.isBanned) {
-      this.logger.warn(`Inbound message rejected: Dialog ${dialog.id} is banned`);
-      if (this.prisma.inboundDeduplication?.update) {
-        await this.prisma.inboundDeduplication.update({
-          where: {
-            organizationId_channelType_externalMessageId: {
-              organizationId: agent.organizationId,
-              channelType: 'whatsapp',
-              externalMessageId,
-            },
-          },
-          data: { status: 'PROCESSED' },
-        });
-      }
-      return { status: 'DIALOG_BANNED', dialogId: dialog.id };
-    }
-
     // Interruption check: cancel all PENDING OutboundJobs for this dialog before buffering (Stage 5 Item 2)
-    if (this.prisma.outboundJob?.updateMany) {
-      await this.prisma.outboundJob.updateMany({
-        where: {
-          dialogId: dialog.id,
-          status: 'PENDING',
-        },
-        data: {
-          status: 'CANCELLED',
-        },
-      });
-    }
+    await this.prisma.outboundJob.updateMany({
+      where: {
+        dialogId: dialog.id,
+        status: 'PENDING',
+      },
+      data: {
+        status: 'CANCELLED',
+      },
+    });
 
     // 4. Save incoming User message to database
     await this.prisma.message.create({
@@ -188,18 +190,16 @@ export class OrchestratorService implements OnModuleInit {
     });
 
     // Mark inbound deduplication as PROCESSED after saving client message (Item 3)
-    if (this.prisma.inboundDeduplication?.update) {
-      await this.prisma.inboundDeduplication.update({
-        where: {
-          organizationId_channelType_externalMessageId: {
-            organizationId: agent.organizationId,
-            channelType: 'whatsapp',
-            externalMessageId,
-          },
+    await this.prisma.inboundDeduplication.update({
+      where: {
+        organizationId_channelType_externalMessageId: {
+          organizationId: agent.organizationId,
+          channelType: 'whatsapp',
+          externalMessageId,
         },
-        data: { status: 'PROCESSED' },
-      });
-    }
+      },
+      data: { status: 'PROCESSED' },
+    });
 
     await this.prisma.dialog.update({
       where: { id: dialog.id },
@@ -226,14 +226,12 @@ export class OrchestratorService implements OnModuleInit {
         },
       });
 
-      if (this.prisma.outboundJob?.updateMany) {
-        await this.prisma.outboundJob.updateMany({
-          where: { dialogId: dialog.id, status: 'PENDING' },
-          data: { status: 'CANCELLED' },
-        });
-      }
+      await this.prisma.outboundJob.updateMany({
+        where: { dialogId: dialog.id, status: 'PENDING' },
+        data: { status: 'CANCELLED' },
+      });
 
-      return { status: 'STOP_PHRASE', dialogId: dialog.id };
+      return { status: 'DIALOG_PAUSED', dialogId: dialog.id };
     }
 
     // 5. Auto-resume check if dialog was paused (Item 5)

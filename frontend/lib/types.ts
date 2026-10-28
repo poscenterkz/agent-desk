@@ -100,5 +100,6 @@ export interface InboundResponse {
     | 'AGENT_INACTIVE'
     | 'AGENT_NOT_FOUND';
   dialogId?: string;
+  pauseReason?: PauseReason;
   reply?: string;
 }

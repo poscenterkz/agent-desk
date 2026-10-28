@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadGatewayException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadGatewayException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { OrchestratorQueueService } from '../orchestrator/orchestrator-queue.service';
@@ -60,6 +60,10 @@ export class DialogsService {
       throw new NotFoundException(`Dialog not found: ${dialogId}`);
     }
 
+    if (dialog.isBanned) {
+      throw new ConflictException('Клиент заблокирован');
+    }
+
     // Determine pause behavior from agent.pauseConfig, keywordConfig, and optional parameter
     const pauseConfig = dialog.agent?.pauseConfig as any;
     const keywordConfig = dialog.agent?.keywordConfig as any;
@@ -76,9 +80,16 @@ export class DialogsService {
     if (hasResumePhrase) {
       // Resume phrase in operator message removes pause and prevents pause by userIntervention
       shouldUnpause = true;
+    } else if (pauseAi === true) {
+      // Explicit pauseAi: true always pauses without regard to ignoreFirstMessage or exemptionPhrases
+      shouldPause = true;
+    } else if (pauseAi === false) {
+      // Explicit pauseAi: false never pauses, even if userIntervention is true
+      shouldPause = false;
     } else {
+      // pauseAi is undefined: auto-logic based on pauseConfig
       const userIntervention = Boolean(pauseConfig?.userIntervention || pauseConfig?.user_intervention);
-      let basePause = pauseAi !== undefined ? pauseAi : userIntervention;
+      let basePause = userIntervention;
 
       if (basePause) {
         // Check ignoreFirstMessage: first operator message in dialog does not trigger pause

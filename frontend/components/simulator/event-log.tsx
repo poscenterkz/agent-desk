@@ -15,6 +15,17 @@ export interface BufferNotice {
   seconds: number;
 }
 
+const statusTones: Record<string, 'accent' | 'neutral' | 'warning' | 'error' | 'info'> = {
+  BUFFERED: 'info',
+  PROCESSED: 'accent',
+  DUPLICATE_IGNORED: 'warning',
+  DIALOG_PAUSED: 'warning',
+  DIALOG_BANNED: 'error',
+  AGENT_INACTIVE: 'warning',
+  AGENT_NOT_FOUND: 'error',
+  ERROR: 'error',
+};
+
 function formatClock(timestamp: number): string {
   const date = new Date(timestamp);
   return [date.getHours(), date.getMinutes(), date.getSeconds()]
@@ -28,13 +39,8 @@ export function EventLog({ entries, dialogId, notice, onClear }: {
   notice: BufferNotice | null;
   onClear: () => void;
 }) {
-  function tone(status: LogEntry['status']) {
-    if (status === 'BUFFERED') return 'info';
-    if (status === 'PROCESSED') return 'accent';
-    if (status === 'AGENT_NOT_FOUND' || status === 'DIALOG_BANNED' || status === 'ERROR') {
-      return 'error';
-    }
-    return 'warning';
+  function tone(status: string) {
+    return statusTones[status] || 'neutral';
   }
 
   return (

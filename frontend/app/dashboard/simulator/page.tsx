@@ -20,10 +20,14 @@ function describe(result: InboundResponse, fragment: string): string {
     case 'BUFFERED': return `«${fragment}» — в буфере, ответ придёт после паузы`;
     case 'PROCESSED': return result.reply || 'обработано';
     case 'DUPLICATE_IGNORED': return 'сообщение с таким ID уже обработано';
-    case 'DIALOG_PAUSED': return 'диалог на паузе — ИИ не отвечает';
+    case 'DIALOG_PAUSED':
+      return result.pauseReason === 'STOP_PHRASE'
+        ? 'клиент написал стоп-фразу — ИИ на паузе'
+        : 'диалог на паузе — ИИ не отвечает';
     case 'DIALOG_BANNED': return 'клиент заблокирован — сообщение отброшено';
     case 'AGENT_INACTIVE': return 'агент выключен';
     case 'AGENT_NOT_FOUND': return 'агент не найден или недоступен';
+    default: return String(result.status);
   }
 }
 

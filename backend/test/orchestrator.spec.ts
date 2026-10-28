@@ -519,7 +519,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
           }),
         },
         inboundDeduplication: {
+          findUnique: jest.fn().mockResolvedValue(null),
           create: jest.fn().mockResolvedValue({ id: 'dedup-1' }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        outboundJob: {
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
         dialog: {
           upsert: jest.fn().mockResolvedValue({
@@ -1405,6 +1410,9 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
           update: jest.fn().mockResolvedValue({}),
           findUnique: jest.fn().mockResolvedValue({ id: 'dialog-1', clientPhone: '+79991112233' }),
         },
+        outboundJob: {
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        },
         message: {
           create: jest.fn().mockResolvedValue({ id: 'msg-rec' }),
           update: jest.fn().mockResolvedValue({}),
@@ -1477,12 +1485,20 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
           update: jest.fn().mockResolvedValue({}),
         },
         dialog: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'dialog-imm-fail',
+            clientPhone: '+79991112233',
+            isBanned: false,
+          }),
           upsert: jest.fn().mockResolvedValue({
             id: 'dialog-imm-fail',
             clientPhone: '+79991112233',
             isPaused: false,
           }),
           update: jest.fn().mockResolvedValue({}),
+        },
+        outboundJob: {
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
         message: {
           create: jest.fn().mockResolvedValue({ id: 'msg-user' }),
@@ -2062,6 +2078,7 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
           }),
         },
         dialog: {
+          findUnique: jest.fn().mockImplementation(() => Promise.resolve(savedDialog)),
           upsert: jest.fn().mockImplementation(({ where, create, update }) => {
             if (!savedDialog) {
               savedDialog = {
@@ -2082,6 +2099,9 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
             }
             return Promise.resolve(savedDialog);
           }),
+        },
+        outboundJob: {
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
         message: {
           create: jest.fn().mockResolvedValue({ id: 'msg-tc25' }),
@@ -2314,6 +2334,7 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
           }),
         },
         dialog: {
+          findUnique: jest.fn().mockResolvedValue(null),
           upsert: jest.fn().mockResolvedValue({
             id: 'dialog-tc27',
             organizationId: 'org-tc27',
@@ -2461,6 +2482,76 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
       await dialogsService.sendOperatorMessage('dialog-p2', 'org-1', 'Это СЛУЖЕБНОЕ СООБЩЕНИЕ для клиента');
       expect(isPausedInDb).toBe(false);
     });
+
+    it('should pause ALWAYS when pauseAi is explicitly true, bypassing ignoreFirstMessage and exemptionPhrases', async () => {
+      let isPausedInDb = false;
+      const prismaMock = {
+        dialog: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'dialog-p3',
+            organizationId: 'org-1',
+            agentId: 'agent-1',
+            clientPhone: '+7999',
+            isPaused: false,
+            lastOperatorMessageAt: null, // First message!
+            agent: {
+              pauseConfig: { userIntervention: true, ignoreFirstMessage: true, exemptionPhrases: ['служебное'] },
+            },
+          }),
+          update: jest.fn().mockImplementation(({ data }) => {
+            isPausedInDb = data.isPaused;
+            return Promise.resolve({ id: 'dialog-p3', ...data });
+          }),
+        },
+        message: {
+          create: jest.fn().mockResolvedValue({ id: 'm-3' }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        outboundJob: {
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        },
+      } as unknown as PrismaService;
+
+      const whatsappMock = { sendMessage: jest.fn().mockResolvedValue({ ok: true }) } as unknown as WhatsAppService;
+      const dialogsService = new DialogsService(prismaMock, whatsappMock, {} as any);
+
+      // Sending message on first message containing exemption phrase, but with explicit pauseAi: true
+      await dialogsService.sendOperatorMessage('dialog-p3', 'org-1', 'Это служебное сообщение', true);
+      expect(isPausedInDb).toBe(true);
+    });
+
+    it('should NOT pause when pauseAi is explicitly false, even if userIntervention is true', async () => {
+      let isPausedInDb = false;
+      const prismaMock = {
+        dialog: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'dialog-p4',
+            organizationId: 'org-1',
+            agentId: 'agent-1',
+            clientPhone: '+7999',
+            isPaused: false,
+            lastOperatorMessageAt: new Date(),
+            agent: {
+              pauseConfig: { userIntervention: true, ignoreFirstMessage: false, exemptionPhrases: [] },
+            },
+          }),
+          update: jest.fn().mockImplementation(({ data }) => {
+            isPausedInDb = data.isPaused;
+            return Promise.resolve({ id: 'dialog-p4', ...data });
+          }),
+        },
+        message: {
+          create: jest.fn().mockResolvedValue({ id: 'm-4' }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+      } as unknown as PrismaService;
+
+      const whatsappMock = { sendMessage: jest.fn().mockResolvedValue({ ok: true }) } as unknown as WhatsAppService;
+      const dialogsService = new DialogsService(prismaMock, whatsappMock, {} as any);
+
+      await dialogsService.sendOperatorMessage('dialog-p4', 'org-1', 'Обычное сообщение оператора', false);
+      expect(isPausedInDb).toBe(false);
+    });
   });
 
   describe('TC-30: Keyword Phrases: stopPhrases (Client) & resumePhrases (Operator) (Stage 5 Item 5)', () => {
@@ -2477,6 +2568,7 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
           }),
         },
         dialog: {
+          findUnique: jest.fn().mockResolvedValue(null),
           upsert: jest.fn().mockResolvedValue({
             id: 'dialog-tc30',
             organizationId: 'org-tc30',
@@ -2523,7 +2615,7 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         externalMessageId: 'm-stop-1',
       });
 
-      expect(res.status).toBe('STOP_PHRASE');
+      expect(res.status).toBe('DIALOG_PAUSED');
       expect(updatedDialogData.isPaused).toBe(true);
       expect(updatedDialogData.pauseReason).toBe('STOP_PHRASE');
       // Buffer was NOT appended
@@ -2575,8 +2667,9 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
   });
 
   describe('TC-31: Dialog Ban & Inbound Blocking (Stage 5 Item 6)', () => {
-    it('should reject inbound message without saving to Message if dialog is banned', async () => {
+    it('should reject inbound message without saving to Message or updating Dialog if dialog is banned', async () => {
       const messageCreateSpy = jest.fn();
+      const upsertSpy = jest.fn();
       const prismaMock = {
         agent: {
           findUnique: jest.fn().mockResolvedValue({
@@ -2586,13 +2679,17 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
           }),
         },
         dialog: {
-          upsert: jest.fn().mockResolvedValue({
+          findUnique: jest.fn().mockResolvedValue({
             id: 'dialog-tc31',
             isBanned: true, // Dialog is banned!
           }),
+          upsert: upsertSpy,
         },
         message: {
           create: messageCreateSpy,
+        },
+        outboundJob: {
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
         inboundDeduplication: {
           findUnique: jest.fn().mockResolvedValue(null),
@@ -2611,7 +2708,35 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
       });
 
       expect(res.status).toBe('DIALOG_BANNED');
+      expect(upsertSpy).not.toHaveBeenCalled();
       expect(messageCreateSpy).not.toHaveBeenCalled();
+      expect(prismaMock.inboundDeduplication.update).toHaveBeenCalled();
+    });
+
+    it('should reject operator message with 409 Conflict when dialog is banned', async () => {
+      const prismaMock = {
+        dialog: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'dialog-ban-op',
+            organizationId: 'org-1',
+            agentId: 'agent-1',
+            clientPhone: '+7999',
+            isBanned: true,
+          }),
+        },
+        message: {
+          create: jest.fn(),
+        },
+      } as unknown as PrismaService;
+
+      const whatsappMock = { sendMessage: jest.fn() } as unknown as WhatsAppService;
+      const dialogsService = new DialogsService(prismaMock, whatsappMock, {} as any);
+
+      await expect(
+        dialogsService.sendOperatorMessage('dialog-ban-op', 'org-1', 'Сообщение забаненному'),
+      ).rejects.toThrow('Клиент заблокирован');
+      expect(prismaMock.message.create).not.toHaveBeenCalled();
+      expect(whatsappMock.sendMessage).not.toHaveBeenCalled();
     });
 
     it('should set isBanned and cancel all PENDING OutboundJobs in setBanStatus', async () => {
@@ -2685,12 +2810,14 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
       const prismaMock = {
         refreshToken: {
           create: jest.fn().mockImplementation(({ data }) => {
-            const row = { id: `rf-${dbTokens.length + 1}`, ...data, revokedAt: null };
+            const row = { id: `rf-${dbTokens.length + 1}`, ...data, revokedAt: null, replacedById: null };
             dbTokens.push(row);
             return Promise.resolve(row);
           }),
           findUnique: jest.fn().mockImplementation(({ where }) => {
-            const found = dbTokens.find((r) => r.tokenHash === where.tokenHash);
+            const found = dbTokens.find((r) =>
+              where.tokenHash ? r.tokenHash === where.tokenHash : r.id === where.id,
+            );
             if (!found) return Promise.resolve(null);
             return Promise.resolve({
               ...found,
@@ -2709,11 +2836,16 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
           updateMany: jest.fn().mockImplementation(({ where, data }) => {
             let count = 0;
             for (const r of dbTokens) {
-              if (where.userId && r.userId === where.userId) {
-                Object.assign(r, data);
-                count++;
-              }
-              if (where.tokenHash && r.tokenHash === where.tokenHash) {
+              const idMatches = where.id ? r.id === where.id : true;
+              const userMatches = where.userId ? r.userId === where.userId : true;
+              const hashMatches = where.tokenHash ? r.tokenHash === where.tokenHash : true;
+              const revokedMatches =
+                'revokedAt' in where
+                  ? where.revokedAt === null
+                    ? r.revokedAt === null
+                    : r.revokedAt !== null
+                  : true;
+              if (idMatches && userMatches && hashMatches && revokedMatches) {
                 Object.assign(r, data);
                 count++;
               }
@@ -2740,25 +2872,38 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
       const rawToken1 = await (authService as any).createRefreshToken('user-1');
       resMock.cookie('refresh_token', rawToken1);
 
-      // 2. First refresh with valid token -> success, returns new accessToken and rotates
+      // 2. Tab 1 refresh with valid token -> success, returns new accessToken and rotates to rawToken2
       const refreshResult1 = await authService.refresh(rawToken1, resMock);
       expect(refreshResult1.accessToken).toBe('mock-jwt-token');
       const rawToken2 = cookieToken;
       expect(rawToken2).not.toBe(rawToken1);
 
-      // Old token 1 is now revoked in DB
-      const oldTokenRecord = dbTokens.find((r) => r.replacedById !== undefined);
-      expect(oldTokenRecord.revokedAt).not.toBeNull();
+      // Old token 1 is now revoked in DB with replacedById pointing to token 2
+      const token1Record = dbTokens.find((r) => r.id === 'rf-1');
+      expect(token1Record.revokedAt).not.toBeNull();
+      expect(token1Record.replacedById).toBe('rf-2');
 
-      // 3. Attack replay: client tries to use rawToken1 again!
-      // Reuse detection triggers: revokes entire chain and throws 401
+      // 3. Tab Race Grace Window (< 30s): Tab 2 sends rawToken1 within 30 seconds
+      // Both tabs succeed (200), chain intact, cookie not overwritten
+      const refreshResult2 = await authService.refresh(rawToken1, resMock);
+      expect(refreshResult2.accessToken).toBe('mock-jwt-token');
+      expect(cookieToken).toBe(rawToken2); // cookie remains rawToken2
+      const token2Record = dbTokens.find((r) => r.id === 'rf-2');
+      expect(token2Record.revokedAt).toBeNull(); // Successor is still active!
+
+      // 4. Attack / Stale Replay: client tries to use rawToken1 after 31s
+      token1Record.revokedAt = new Date(Date.now() - 31000); // 31 seconds ago
       await expect(authService.refresh(rawToken1, resMock)).rejects.toThrow('reuse detected');
-      // All tokens for user-1 are now revoked
+
+      // Reuse detection triggers: revokes entire chain
       for (const t of dbTokens) {
         expect(t.revokedAt).not.toBeNull();
       }
 
-      // 4. Logout revokes token
+      // 5. Subsequent attempt to use rawToken2 fails because chain was revoked
+      await expect(authService.refresh(rawToken2, resMock)).rejects.toThrow('reuse detected');
+
+      // 6. Logout revokes token
       const rawToken3 = await (authService as any).createRefreshToken('user-1');
       await authService.logout(rawToken3, resMock);
       const token3Record = dbTokens[dbTokens.length - 1];

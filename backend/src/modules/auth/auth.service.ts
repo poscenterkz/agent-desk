@@ -200,11 +200,42 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    // Reuse Detection: If this token was already revoked, revoke the ENTIRE chain for this user
+    const now = new Date();
+
+    const generateAccessToken = () => {
+      const primaryMembership = tokenRecord.user.memberships[0];
+      return this.jwtService.sign({
+        sub: tokenRecord.user.id,
+        email: tokenRecord.user.email,
+        organizationId: primaryMembership?.organizationId,
+        role: primaryMembership?.role,
+      });
+    };
+
+    // If token is already revoked: check 30s Grace Window
     if (tokenRecord.revokedAt !== null) {
+      const revokedAtMs = new Date(tokenRecord.revokedAt).getTime();
+      const ageMs = now.getTime() - revokedAtMs;
+
+      // Grace window conditions:
+      // 1. Revoked by rotation (replacedById !== null)
+      // 2. Revoked less than 30s ago (ageMs < 30000)
+      // 3. Successor token (replacedById) is still active (revokedAt === null)
+      if (tokenRecord.replacedById !== null && ageMs < 30000) {
+        const successor = await this.prisma.refreshToken.findUnique({
+          where: { id: tokenRecord.replacedById },
+        });
+
+        if (successor && successor.revokedAt === null) {
+          // Tab race condition within 30s grace window: return access token without rotating cookie
+          return { accessToken: generateAccessToken() };
+        }
+      }
+
+      // Reuse detection: revoked > 30s, or revoked without replacement, or successor revoked
       await this.prisma.refreshToken.updateMany({
         where: { userId: tokenRecord.userId },
-        data: { revokedAt: new Date() },
+        data: { revokedAt: now },
       });
       if (res) {
         this.clearRefreshTokenCookie(res);
@@ -213,7 +244,7 @@ export class AuthService {
     }
 
     // Check expiration
-    if (tokenRecord.expiresAt < new Date()) {
+    if (tokenRecord.expiresAt < now) {
       if (res) {
         this.clearRefreshTokenCookie(res);
       }
@@ -233,27 +264,55 @@ export class AuthService {
       },
     });
 
-    await this.prisma.refreshToken.update({
-      where: { id: tokenRecord.id },
+    // Atomic rotation: only update if revokedAt is still null
+    const rotateResult = await this.prisma.refreshToken.updateMany({
+      where: {
+        id: tokenRecord.id,
+        revokedAt: null,
+      },
       data: {
-        revokedAt: new Date(),
+        revokedAt: now,
         replacedById: newRecord.id,
       },
     });
+
+    if (rotateResult.count === 0) {
+      // Race: another request already rotated this token concurrently
+      await this.prisma.refreshToken.delete({ where: { id: newRecord.id } }).catch(() => {});
+
+      const updatedRecord = await this.prisma.refreshToken.findUnique({
+        where: { id: tokenRecord.id },
+      });
+
+      if (
+        updatedRecord?.replacedById &&
+        updatedRecord?.revokedAt &&
+        now.getTime() - new Date(updatedRecord.revokedAt).getTime() < 30000
+      ) {
+        const successor = await this.prisma.refreshToken.findUnique({
+          where: { id: updatedRecord.replacedById },
+        });
+        if (successor && successor.revokedAt === null) {
+          return { accessToken: generateAccessToken() };
+        }
+      }
+
+      // If outside grace window or successor revoked:
+      await this.prisma.refreshToken.updateMany({
+        where: { userId: tokenRecord.userId },
+        data: { revokedAt: now },
+      });
+      if (res) {
+        this.clearRefreshTokenCookie(res);
+      }
+      throw new UnauthorizedException('Refresh token has been revoked (reuse detected)');
+    }
 
     if (res) {
       this.setRefreshTokenCookie(res, newRawToken);
     }
 
-    const primaryMembership = tokenRecord.user.memberships[0];
-    const accessToken = this.jwtService.sign({
-      sub: tokenRecord.user.id,
-      email: tokenRecord.user.email,
-      organizationId: primaryMembership?.organizationId,
-      role: primaryMembership?.role,
-    });
-
-    return { accessToken };
+    return { accessToken: generateAccessToken() };
   }
 
   async logout(rawRefreshToken?: string, res?: Response) {

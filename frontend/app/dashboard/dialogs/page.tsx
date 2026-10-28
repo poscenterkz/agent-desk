@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { X } from 'lucide-react';
-import { Button } from '@/components/ui';
+import { Button, ConfirmDialog } from '@/components/ui';
 import { ChatView } from '@/components/dialogs/chat-view';
 import { DialogDetails } from '@/components/dialogs/dialog-details';
 import { DialogList } from '@/components/dialogs/dialog-list';
@@ -26,7 +26,9 @@ function DialogsScreen() {
   const [banError, setBanError] = useState('');
   const [pauseBusy, setPauseBusy] = useState(false);
   const [banBusy, setBanBusy] = useState(false);
+  const [banConfirmOpen, setBanConfirmOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
   const [agentName, setAgentName] = useState('');
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
   const currentId = useRef(id);
@@ -52,11 +54,24 @@ function DialogsScreen() {
   }, [router, search]);
 
   useEffect(() => {
+    const media = window.matchMedia('(min-width: 1280px)');
+    const updateViewport = () => setIsDesktop(media.matches);
+    updateViewport();
+    media.addEventListener('change', updateViewport);
+    return () => media.removeEventListener('change', updateViewport);
+  }, []);
+
+  useEffect(() => {
+    if (isDesktop && detailsOpen) setDetailsOpen(false);
+  }, [detailsOpen, isDesktop]);
+
+  useEffect(() => {
     setMessages([]);
     setMessagesLoading(Boolean(id));
     setMessagesError('');
     setPauseError('');
     setBanError('');
+    setBanConfirmOpen(false);
     setDetailsOpen(false);
   }, [id]);
 
@@ -119,7 +134,7 @@ function DialogsScreen() {
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      triggerRef.current?.focus();
+      if (triggerRef.current?.getClientRects().length) triggerRef.current.focus();
     };
   }, [detailsOpen]);
 
@@ -216,14 +231,8 @@ function DialogsScreen() {
     if (!selected || banBusy) return;
     const dialog = selected;
     const next = !dialog.isBanned;
-    const confirmation = 'ИИ и оператор перестанут получать сообщения ' +
-      'этого клиента';
-    if (next && !window.confirm(confirmation)) {
-      return;
-    }
     pendingBan.current = { id: dialog.id, isBanned: next };
     setBanBusy(true);
-    setBanError('');
     setDialogs(rows => rows.map(row => row.id === dialog.id ? { ...row, isBanned: next } : row));
     try {
       const updated = await api.banDialog(dialog.id, next);
@@ -235,10 +244,23 @@ function DialogsScreen() {
       setDialogs(rows => rows.map(row =>
         row.id === dialog.id ? { ...row, isBanned: dialog.isBanned } : row,
       ));
-      setBanError(err instanceof Error ? err.message : 'Не удалось изменить блокировку');
+      throw err;
     } finally {
       setBanBusy(false);
     }
+  }
+
+  function requestBanToggle() {
+    if (!selected || banBusy) return;
+    if (selected.isBanned) {
+      setBanError('');
+      void toggleBan().catch(err => {
+        setBanError(err instanceof Error ? err.message : 'Не удалось изменить блокировку');
+      });
+      return;
+    }
+    setBanError('');
+    setBanConfirmOpen(true);
   }
 
   async function send(text: string) {
@@ -336,19 +358,19 @@ function DialogsScreen() {
           </div>
         )}
       </div>
-      {selected && (
+      {selected && isDesktop && (
         <aside aria-label="Карточка диалога"
-          className="hidden w-[280px] shrink-0 border-l border-border bg-surface xl:block">
+          className="w-[280px] shrink-0 border-l border-border bg-surface">
           <DialogDetails
             dialog={selected}
             messageCount={messages.length}
             autoResumeHours={selectedAgent?.pauseConfig?.autoResumeHours ?? 0}
             banBusy={banBusy}
-            onToggleBan={() => void toggleBan()}
+            onToggleBan={requestBanToggle}
           />
         </aside>
       )}
-      {selected && detailsOpen && (
+      {selected && detailsOpen && !isDesktop && (
         <div className="fixed inset-0 z-50 flex justify-end bg-ink/40 xl:hidden" onClick={() => setDetailsOpen(false)}>
           <aside ref={panelRef} role="dialog" aria-modal="true" aria-label="О диалоге"
             onClick={event => event.stopPropagation()}
@@ -365,10 +387,22 @@ function DialogsScreen() {
               messageCount={messages.length}
               autoResumeHours={selectedAgent?.pauseConfig?.autoResumeHours ?? 0}
               banBusy={banBusy}
-              onToggleBan={() => void toggleBan()}
+              onToggleBan={requestBanToggle}
             />
           </aside>
         </div>
+      )}
+      {selected && (
+        <ConfirmDialog
+          open={banConfirmOpen}
+          title="Заблокировать клиента?"
+          description={'ИИ и оператор перестанут получать сообщения ' +
+            'этого клиента'}
+          confirmLabel="Заблокировать"
+          busyLabel="Блокировка…"
+          onOpenChange={setBanConfirmOpen}
+          onConfirm={toggleBan}
+        />
       )}
     </div>
   );
