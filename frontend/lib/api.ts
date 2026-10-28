@@ -1,8 +1,11 @@
 import type {
   Agent,
+  AgentFunction,
+  AgentFunctionInput,
   AgentInput,
   AuthResponse,
   Dialog,
+  FunctionCall,
   InboundInput,
   InboundResponse,
   Message,
@@ -182,4 +185,22 @@ export const api = {
     method: 'POST',
     body: body(data),
   }),
+  functions: (agentId: string) => request<AgentFunction[]>(
+    `/api/agents/${encodeURIComponent(agentId)}/functions`,
+  ),
+  createFunction: (agentId: string, data: AgentFunctionInput) => request<AgentFunction>(
+    `/api/agents/${encodeURIComponent(agentId)}/functions`,
+    { method: 'POST', body: body(data) },
+  ),
+  updateFunction: (agentId: string, id: string, data: Partial<AgentFunctionInput>) => request<AgentFunction>(
+    `/api/agents/${encodeURIComponent(agentId)}/functions/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: body(data) },
+  ),
+  deleteFunction: (agentId: string, id: string) => request<void>(
+    `/api/agents/${encodeURIComponent(agentId)}/functions/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  ),
+  functionCalls: (dialogId: string) => request<FunctionCall[]>(
+    `/api/dialogs/${encodeURIComponent(dialogId)}/function-calls`,
+  ),
 };

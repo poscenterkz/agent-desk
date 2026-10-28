@@ -152,6 +152,12 @@ export class CreateAgentDto {
   @IsOptional()
   @IsString()
   timezone?: string = 'Europe/Moscow';
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(30)
+  toolCallsLimit?: number = 10;
 }
 
 export class UpdateAgentDto {
@@ -206,4 +212,10 @@ export class UpdateAgentDto {
   @IsOptional()
   @IsString()
   timezone?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(30)
+  toolCallsLimit?: number;
 }

@@ -15,10 +15,11 @@ const splits = {
   custom: 'свой разделитель',
 };
 
-export function AgentCard({ agent, connection, dialogCount }: {
+export function AgentCard({ agent, connection, dialogCount, functionsCount = 0 }: {
   agent: Agent;
   connection: WhatsAppConnection | null | undefined;
   dialogCount: number;
+  functionsCount?: number;
 }) {
   const split = agent.splittingConfig;
   return (
@@ -71,11 +72,22 @@ export function AgentCard({ agent, connection, dialogCount }: {
         </div>
       </dl>
       <div className="flex flex-wrap gap-2">
-        <Link href={`/dashboard/agents/${encodeURIComponent(agent.id)}`} className={`${buttonClasses('ghost')} flex-1`}>
+        <Link
+          href={`/dashboard/agents/${encodeURIComponent(agent.id)}`}
+          className={`${buttonClasses('ghost')} flex-1`}
+        >
           Настроить
         </Link>
-        <Link href={`/dashboard/dialogs?agentId=${encodeURIComponent(agent.id)}`}
-          className={`${buttonClasses('ghost')} flex-1`}>
+        <Link
+          href={`/dashboard/agents/${encodeURIComponent(agent.id)}/functions`}
+          className={`${buttonClasses('ghost')} flex-1`}
+        >
+          Функции · {functionsCount}
+        </Link>
+        <Link
+          href={`/dashboard/dialogs?agentId=${encodeURIComponent(agent.id)}`}
+          className={`${buttonClasses('ghost')} flex-1`}
+        >
           Диалоги
         </Link>
       </div>

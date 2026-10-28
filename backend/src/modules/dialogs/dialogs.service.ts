@@ -291,4 +291,18 @@ export class DialogsService {
       data: { isBanned },
     });
   }
+
+  async getFunctionCalls(dialogId: string, organizationId: string) {
+    const dialog = await this.prisma.dialog.findFirst({
+      where: { id: dialogId, organizationId },
+    });
+    if (!dialog) {
+      throw new NotFoundException(`Dialog not found: ${dialogId}`);
+    }
+
+    return this.prisma.functionCall.findMany({
+      where: { dialogId },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
 }

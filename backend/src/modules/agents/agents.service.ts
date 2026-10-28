@@ -39,6 +39,7 @@ export class AgentsService {
           resumePhrases: [],
         }) as any,
         timezone: dto.timezone ?? 'Europe/Moscow',
+        toolCallsLimit: dto.toolCallsLimit ?? 10,
       },
     });
   }
@@ -86,6 +87,7 @@ export class AgentsService {
         pauseConfig: dto.pauseConfig ? (dto.pauseConfig as any) : undefined,
         keywordConfig: dto.keywordConfig ? (dto.keywordConfig as any) : undefined,
         timezone: dto.timezone,
+        toolCallsLimit: dto.toolCallsLimit,
       },
     });
   }

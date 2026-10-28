@@ -14,6 +14,7 @@ export default function AgentsPage() {
   const [agents, setAgents] = useState<Agent[]>([]);
   const [dialogs, setDialogs] = useState<Dialog[]>([]);
   const [statuses, setStatuses] = useState<Record<string, WhatsAppConnection | null>>({});
+  const [funcCounts, setFuncCounts] = useState<Record<string, number>>({});
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -23,14 +24,22 @@ export default function AgentsPage() {
     setError('');
     try {
       const [list, conversations] = await Promise.all([api.agents(), api.dialogs()]);
-      const results = await Promise.allSettled(list.map(agent => api.whatsappStatus(agent.id)));
+      const [results, funcResults] = await Promise.all([
+        Promise.allSettled(list.map(agent => api.whatsappStatus(agent.id))),
+        Promise.allSettled(list.map(agent => api.functions(agent.id))),
+      ]);
       const next: Record<string, WhatsAppConnection | null> = {};
+      const nextFuncs: Record<string, number> = {};
       results.forEach((result, i) => {
         next[list[i].id] = result.status === 'fulfilled' ? result.value : null;
+      });
+      funcResults.forEach((result, i) => {
+        nextFuncs[list[i].id] = result.status === 'fulfilled' ? result.value.length : 0;
       });
       setAgents(list);
       setDialogs(conversations);
       setStatuses(next);
+      setFuncCounts(nextFuncs);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось загрузить агентов');
     } finally {
@@ -106,6 +115,7 @@ export default function AgentsPage() {
               agent={agent}
               connection={statuses[agent.id]}
               dialogCount={dialogs.filter(dialog => dialog.agentId === agent.id).length}
+              functionsCount={funcCounts[agent.id] ?? 0}
             />
           ))}
         </div>

@@ -3,13 +3,15 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Badge, Button } from '@/components/ui';
 import { formatDialogTime, formatMessageDay, pauseExpiry, pauseReasonLabel } from '@/lib/format';
-import type { Dialog, Message } from '@/lib/types';
+import type { Dialog, FunctionCall, Message } from '@/lib/types';
+import { FunctionCallEvent } from './function-call-event';
 import { MessageBubble } from './message-bubble';
 import { OperatorComposer } from './operator-composer';
 
 export function ChatView({
   dialog,
   messages,
+  functionCalls = [],
   loading,
   error,
   onRetry,
@@ -24,6 +26,7 @@ export function ChatView({
 }: {
   dialog: Dialog;
   messages: Message[];
+  functionCalls?: FunctionCall[];
   loading: boolean;
   error: string;
   onRetry: () => void;
@@ -39,25 +42,45 @@ export function ChatView({
   const scrollRef = useRef<HTMLDivElement>(null);
   const nearBottom = useRef(true);
   const previousId = useRef('');
-  const previousMessages = useRef('');
+  const previousKey = useRef('');
   const [newMessages, setNewMessages] = useState(false);
-  const messageKey = messages.map(message => message.id).join('|');
+
+  type TimelineItem =
+    | { type: 'message'; id: string; createdAt: string; message: Message }
+    | { type: 'call'; id: string; createdAt: string; call: FunctionCall };
+
+  const timeline: TimelineItem[] = [
+    ...messages.map(m => ({
+      type: 'message' as const,
+      id: `m-${m.id}`,
+      createdAt: m.createdAt,
+      message: m,
+    })),
+    ...functionCalls.map(c => ({
+      type: 'call' as const,
+      id: `c-${c.id}`,
+      createdAt: c.createdAt,
+      call: c,
+    })),
+  ].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+  const timelineKey = timeline.map(item => item.id).join('|');
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
     if (!element) return;
     const changedDialog = previousId.current !== dialog.id;
-    const changedMessages = previousMessages.current !== messageKey;
-    if (changedDialog || (changedMessages && nearBottom.current)) {
+    const changedItems = previousKey.current !== timelineKey;
+    if (changedDialog || (changedItems && nearBottom.current)) {
       element.scrollTop = element.scrollHeight;
       nearBottom.current = true;
       setNewMessages(false);
-    } else if (changedMessages && previousMessages.current) {
+    } else if (changedItems && previousKey.current) {
       setNewMessages(true);
     }
     previousId.current = dialog.id;
-    previousMessages.current = messageKey;
-  }, [dialog.id, messageKey]);
+    previousKey.current = timelineKey;
+  }, [dialog.id, timelineKey]);
 
   function onScroll() {
     const element = scrollRef.current;
@@ -139,27 +162,40 @@ export function ChatView({
               <Button type="button" variant="ghost" onClick={onRetry}>Повторить</Button>
             </div>
           )}
-          {!loading && !error && messages.length === 0 && (
+          {!loading && !error && timeline.length === 0 && (
             <p className="text-sm text-secondary">Сообщений пока нет.</p>
           )}
-          {messages.map((message, index) => {
-            const day = new Date(message.createdAt).toDateString();
-            const previous = index ? new Date(messages[index - 1].createdAt).toDateString() : null;
-            const wasRetried = message.status === 'FAILED' && messages.slice(index + 1).some(nextMessage =>
-              nextMessage.senderType === 'OPERATOR' && nextMessage.status === 'SENT' &&
-              nextMessage.content === message.content,
-            );
+          {timeline.map((item, index) => {
+            const day = new Date(item.createdAt).toDateString();
+            const previous = index ? new Date(timeline[index - 1].createdAt).toDateString() : null;
             return (
-              <div key={message.id} className="contents">
+              <div key={item.id} className="contents">
                 {day !== previous && (
                   <div className="self-center rounded-full bg-border px-3 py-1 text-xs text-secondary">
-                    {formatMessageDay(message.createdAt)}
+                    {formatMessageDay(item.createdAt)}
                   </div>
                 )}
-                <MessageBubble
-                  message={message}
-                  onRetry={dialog.isBanned || wasRetried ? undefined : onRetryMessage}
-                />
+                {item.type === 'message' ? (
+                  <MessageBubble
+                    message={item.message}
+                    onRetry={
+                      dialog.isBanned ||
+                      (item.message.status === 'FAILED' &&
+                        messages
+                          .slice(messages.findIndex(m => m.id === item.message.id) + 1)
+                          .some(
+                            nextMessage =>
+                              nextMessage.senderType === 'OPERATOR' &&
+                              nextMessage.status === 'SENT' &&
+                              nextMessage.content === item.message.content,
+                          ))
+                        ? undefined
+                        : onRetryMessage
+                    }
+                  />
+                ) : (
+                  <FunctionCallEvent call={item.call} />
+                )}
               </div>
             );
           })}

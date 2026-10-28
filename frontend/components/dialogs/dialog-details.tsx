@@ -77,6 +77,34 @@ export function DialogDetails({
           <dt className="text-secondary">Сообщений</dt>
           <dd className="font-bold">{messageCount}</dd>
         </div>
+        <div>
+          <dt className="text-secondary">Переменные</dt>
+          <dd className="mt-1">
+            {dialog.variables && Object.keys(dialog.variables).length > 0 ? (
+              <div className="overflow-hidden rounded-control border border-border">
+                <table className="w-full text-left font-mono text-xs">
+                  <tbody>
+                    {Object.entries(dialog.variables).map(([key, val]) => (
+                      <tr
+                        key={key}
+                        className="border-b border-border last:border-b-0"
+                      >
+                        <td className="bg-background px-2.5 py-1.5 font-bold text-secondary">
+                          {key}
+                        </td>
+                        <td className="px-2.5 py-1.5 text-ink break-all">
+                          {String(val)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <span className="font-normal text-secondary">Пока нет</span>
+            )}
+          </dd>
+        </div>
       </dl>
       <Button type="button" variant="danger" disabled={banBusy} onClick={onToggleBan}>
         {dialog.isBanned ? 'Разблокировать' : 'Заблокировать клиента'}

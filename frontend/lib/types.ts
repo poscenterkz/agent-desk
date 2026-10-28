@@ -1,5 +1,5 @@
 export type WhatsAppStatus = 'CONNECTED' | 'QR_READY' | 'DISCONNECTED' | 'BLOCKED';
-export type PauseReason = 'OPERATOR_INTERVENTION' | 'MANUAL_OPERATOR' | 'STOP_PHRASE' | null;
+export type PauseReason = 'OPERATOR_INTERVENTION' | 'MANUAL_OPERATOR' | 'STOP_PHRASE' | 'FUNCTION' | null;
 export type MessageStatus = 'PENDING' | 'SENT' | 'FAILED';
 
 export interface User {
@@ -38,6 +38,54 @@ export interface AgentInput {
   };
   keywordConfig: { stopPhrases: string[]; resumePhrases: string[] };
   timezone: string;
+  toolCallsLimit?: number;
+}
+
+export interface FunctionParameter {
+  name: string;
+  type: 'string' | 'number' | 'boolean';
+  description: string;
+  required: boolean;
+}
+
+export interface FunctionWebhook {
+  url: string;
+  headers?: Record<string, string>;
+}
+
+export type FunctionResponseMode = 'ai' | 'template' | 'silent';
+export type FunctionAfterAction = 'continue' | 'pause';
+
+export interface AgentFunction {
+  id: string;
+  agentId: string;
+  isActive: boolean;
+  name: string;
+  description: string;
+  parameters: FunctionParameter[];
+  responseMode: FunctionResponseMode;
+  templateText: string | null;
+  afterAction: FunctionAfterAction;
+  saveToVariables: boolean;
+  webhook: FunctionWebhook | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AgentFunctionInput = Omit<AgentFunction, 'id' | 'agentId' | 'createdAt' | 'updatedAt'>;
+
+export type FunctionCallStatus = 'OK' | 'ERROR' | 'INVALID_ARGS';
+
+export interface FunctionCall {
+  id: string;
+  dialogId: string;
+  functionId: string | null;
+  name: string;
+  arguments: Record<string, unknown>;
+  result: string;
+  status: FunctionCallStatus;
+  durationMs: number;
+  createdAt: string;
 }
 
 export interface Agent extends AgentInput {
@@ -63,6 +111,7 @@ export interface Message {
   content: string;
   createdAt: string;
   status: MessageStatus;
+  tokensUsed?: number;
 }
 
 export interface Dialog {
@@ -77,6 +126,7 @@ export interface Dialog {
   lastError: string | null;
   lastErrorAt: string | null;
   lastMessageAt: string | null;
+  variables?: Record<string, string | number | boolean>;
   createdAt: string;
   agent: { id: string; name: string };
   messages: Message[];

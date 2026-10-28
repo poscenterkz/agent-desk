@@ -24,6 +24,7 @@ export const defaultAgent: AgentInput = {
   },
   keywordConfig: { stopPhrases: [], resumePhrases: [] },
   timezone: 'Europe/Moscow',
+  toolCallsLimit: 10,
 };
 
 type AgentFromApi = Omit<
@@ -61,5 +62,8 @@ export function normalizeAgent(agent: AgentFromApi): AgentInput {
       resumePhrases: Array.isArray(keywordConfig.resumePhrases) ? keywordConfig.resumePhrases : [],
     },
     timezone: agent.timezone || defaultAgent.timezone,
+    toolCallsLimit: typeof agent.toolCallsLimit === 'number'
+      ? agent.toolCallsLimit
+      : (defaultAgent.toolCallsLimit ?? 10),
   };
 }

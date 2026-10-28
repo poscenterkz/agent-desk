@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ILlmProvider, LlmMessage, LlmOptions } from './interfaces/llm-provider.interface';
+import { ILlmProvider, LlmMessage, LlmOptions, LlmResult } from './interfaces/llm-provider.interface';
 import { MockLlmProvider } from './providers/mock-llm.provider';
 import { OpenAiLlmProvider } from './providers/openai-llm.provider';
 
@@ -42,7 +42,7 @@ export class LlmService {
     organizationId: string,
     messages: LlmMessage[],
     options?: LlmOptions,
-  ): Promise<string> {
+  ): Promise<LlmResult> {
     const maxConcurrency = this.config.get<number>('MAX_CONCURRENT_LLM_PER_ORG', 5);
     const current = this.activeCallsPerOrg.get(organizationId) || 0;
 

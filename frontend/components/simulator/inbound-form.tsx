@@ -28,6 +28,7 @@ export function splitFragments(text: string): string[] {
 }
 
 const fieldClass = 'flex min-w-0 flex-col gap-1.5 text-[13px] font-semibold text-tertiary';
+const EXAMPLE_TOOL_CALL = '[[call:save_user_data {"name":"Иван","phone":"+79991234567"}]]';
 
 export function InboundForm({ agents, fields, onChange, onSend, busy, loading, error, onRetry }: {
   agents: Agent[];
@@ -119,6 +120,30 @@ export function InboundForm({ agents, fields, onChange, onSend, busy, loading, e
           value={fields.text} disabled={busy}
           onKeyDown={keyDown} onChange={event => onChange({ ...fields, text: event.target.value })} />
       </label>
+      <details className="rounded-control border border-border bg-background p-3 text-xs">
+        <summary className="cursor-pointer font-semibold text-secondary hover:text-ink">
+          Как вызвать функцию в тестовом режиме
+        </summary>
+        <div className="mt-2 flex flex-col gap-2 text-secondary">
+          <p>
+            Мок-LLM вызывает функцию по метке в тексте:
+          </p>
+          <code className="block rounded bg-surface p-2 font-mono text-[11px] text-ink break-all">
+            {EXAMPLE_TOOL_CALL}
+          </code>
+          <div>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => onChange({ ...fields, text: EXAMPLE_TOOL_CALL })}
+            >
+              Вставить пример
+            </Button>
+          </div>
+        </div>
+      </details>
       <label className={fieldClass}>
         ID сообщения (необязательно)
         <Input className="font-mono" placeholder="MSG_1001" value={fields.messageId} disabled={busy}

@@ -9,7 +9,7 @@ import { DialogDetails } from '@/components/dialogs/dialog-details';
 import { DialogList } from '@/components/dialogs/dialog-list';
 import { ApiError, api } from '@/lib/api';
 import { usePolling } from '@/lib/hooks/use-polling';
-import type { Agent, Dialog, Message } from '@/lib/types';
+import type { Agent, Dialog, FunctionCall, Message } from '@/lib/types';
 
 function DialogsScreen() {
   const router = useRouter();
@@ -18,6 +18,7 @@ function DialogsScreen() {
   const agentId = search.get('agentId');
   const [dialogs, setDialogs] = useState<Dialog[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [functionCalls, setFunctionCalls] = useState<FunctionCall[]>([]);
   const [listLoading, setListLoading] = useState(true);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [listError, setListError] = useState('');
@@ -67,6 +68,7 @@ function DialogsScreen() {
 
   useEffect(() => {
     setMessages([]);
+    setFunctionCalls([]);
     setMessagesLoading(Boolean(id));
     setMessagesError('');
     setPauseError('');
@@ -173,9 +175,13 @@ function DialogsScreen() {
   const fetchMessages = useCallback(async () => {
     if (!id) return;
     try {
-      const result = await api.messages(id);
+      const [result, calls] = await Promise.all([
+        api.messages(id),
+        api.functionCalls(id).catch(() => []),
+      ]);
       if (currentId.current !== id) return;
       setMessages(result);
+      setFunctionCalls(calls);
       setMessagesError('');
     } catch (err) {
       if (currentId.current === id) {
@@ -337,8 +343,15 @@ function DialogsScreen() {
           </div>
         )}
         {selected ? (
-          <ChatView dialog={selected} messages={messages} loading={messagesLoading} error={messagesError}
-            onRetry={() => void refreshMessages()} onPause={() => void togglePause()} pauseBusy={pauseBusy}
+          <ChatView
+            dialog={selected}
+            messages={messages}
+            functionCalls={functionCalls}
+            loading={messagesLoading}
+            error={messagesError}
+            onRetry={() => void refreshMessages()}
+            onPause={() => void togglePause()}
+            pauseBusy={pauseBusy}
             onSend={send}
             onRetryMessage={retryMessage}
             autoResumeHours={selectedAgent?.pauseConfig?.autoResumeHours ?? 0}
@@ -347,7 +360,8 @@ function DialogsScreen() {
             onDetails={() => {
               triggerRef.current = document.activeElement as HTMLElement;
               setDetailsOpen(true);
-            }} />
+            }}
+          />
         ) : (
           <div className="flex flex-1 items-center justify-center p-4 text-sm text-secondary">
             {id && listLoading ? 'Загрузка диалога…' :

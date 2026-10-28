@@ -1,8 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { BadGatewayException } from '@nestjs/common';
+import { BadGatewayException, ConflictException, BadRequestException, NotFoundException } from '@nestjs/common';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
+import * as crypto from 'crypto';
 import { OrchestratorService } from '../src/modules/orchestrator/orchestrator.service';
 import { PreSendValidatorService } from '../src/modules/orchestrator/pre-send-validator.service';
 import { SplittingService } from '../src/modules/orchestrator/splitting.service';
@@ -17,6 +18,8 @@ import { CreateAgentDto, UpdateAgentDto, ContextConfigDto, SplittingConfigDto, P
 import { OrchestratorQueueService } from '../src/modules/orchestrator/orchestrator-queue.service';
 import { AuthService } from '../src/modules/auth/auth.service';
 import { JwtService } from '@nestjs/jwt';
+import { FunctionsService } from '../src/modules/functions/functions.service';
+import { CreateFunctionDto, UpdateFunctionDto } from '../src/modules/functions/dto/function.dto';
 
 describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
   let cryptoService: CryptoService;
@@ -526,6 +529,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         outboundJob: {
           updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
+        },
         dialog: {
           upsert: jest.fn().mockResolvedValue({
             id: 'dialog-buf-1',
@@ -586,7 +595,7 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
       } as unknown as OrchestratorQueueService;
 
       const llmMock = {
-        generateReply: jest.fn().mockResolvedValue('Ответ ИИ на 3 вопроса'),
+        generateReply: jest.fn().mockResolvedValue({ content: 'Ответ ИИ на 3 вопроса', toolCalls: [] }),
       } as unknown as LlmService;
 
       const whatsappMock = {
@@ -703,7 +712,7 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
       } as unknown as OrchestratorQueueService;
 
       const llmMock = {
-        generateReply: jest.fn().mockImplementation(() => new Promise((res) => setTimeout(() => res('Reply'), 50))),
+        generateReply: jest.fn().mockImplementation(() => new Promise((res) => setTimeout(() => res({ content: 'Reply', toolCalls: [] }), 50))),
       } as unknown as LlmService;
 
       const prismaMock = {
@@ -725,6 +734,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
           create: jest.fn().mockResolvedValue({ id: 'msg-1' }),
           update: jest.fn().mockResolvedValue({}),
           findMany: jest.fn().mockResolvedValue([]),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
         },
       } as unknown as PrismaService;
 
@@ -894,7 +909,7 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
             });
             lastTimestamp = Date.now() - 6000;
           }
-          return 'Ответ на вопрос';
+          return { content: 'Ответ на вопрос', toolCalls: [] };
         }),
       } as unknown as LlmService;
 
@@ -917,6 +932,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
           create: jest.fn().mockResolvedValue({ id: 'msg-1' }),
           update: jest.fn().mockResolvedValue({}),
           findMany: jest.fn().mockResolvedValue([]),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
         },
       } as unknown as PrismaService;
 
@@ -1000,7 +1021,7 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
           if (callCount === 1) {
             throw new Error('Temporary 503 Provider Error');
           }
-          return 'Успешный ответ LLM со 2-й попытки';
+          return { content: 'Успешный ответ LLM со 2-й попытки', toolCalls: [] };
         }),
       } as unknown as LlmService;
 
@@ -1025,6 +1046,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
           }),
           update: jest.fn().mockResolvedValue({}),
           findMany: jest.fn().mockResolvedValue([]),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
         },
       } as unknown as PrismaService;
 
@@ -1130,6 +1157,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
           }),
           update: jest.fn().mockResolvedValue({}),
           findMany: jest.fn().mockResolvedValue([]),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
         },
       } as unknown as PrismaService;
 
@@ -1239,6 +1272,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         message: {
           findMany: jest.fn().mockResolvedValue([]),
         },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
+        },
       } as unknown as PrismaService;
 
       const queueMock = {
@@ -1299,7 +1338,7 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         registerOutboundHandler: jest.fn(),
       };
       llmMock = {
-        generateReply: jest.fn().mockResolvedValue('Ответ ИИ'),
+        generateReply: jest.fn().mockResolvedValue({ content: 'Ответ ИИ', toolCalls: [] }),
       };
       whatsappMock = {
         sendMessage: jest.fn().mockResolvedValue({ ok: true }),
@@ -1413,6 +1452,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         outboundJob: {
           updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
+        },
         message: {
           create: jest.fn().mockResolvedValue({ id: 'msg-rec' }),
           update: jest.fn().mockResolvedValue({}),
@@ -1499,6 +1544,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         },
         outboundJob: {
           updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
         },
         message: {
           create: jest.fn().mockResolvedValue({ id: 'msg-user' }),
@@ -1606,6 +1657,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         message: {
           findMany: jest.fn().mockResolvedValue([]),
         },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
+        },
       } as unknown as PrismaService;
 
       const queueMock = {
@@ -1658,7 +1715,7 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
       } as unknown as BufferService;
 
       const llmMock = {
-        generateReply: jest.fn().mockResolvedValue('Первая часть\n\nВторая часть'),
+        generateReply: jest.fn().mockResolvedValue({ content: 'Первая часть\n\nВторая часть', toolCalls: [] }),
       } as unknown as LlmService;
 
       const whatsappMock = {
@@ -1683,6 +1740,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
           create: jest.fn().mockResolvedValue({ id: 'msg-assist' }),
           update: jest.fn().mockResolvedValue({}),
           findMany: jest.fn().mockResolvedValue([]),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
         },
       } as unknown as PrismaService;
 
@@ -1733,7 +1796,7 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
       } as unknown as BufferService;
 
       const llmMock = {
-        generateReply: jest.fn().mockResolvedValue('Первая часть\n\nВторая часть'),
+        generateReply: jest.fn().mockResolvedValue({ content: 'Первая часть\n\nВторая часть', toolCalls: [] }),
       } as unknown as LlmService;
 
       const whatsappMock = {
@@ -1762,6 +1825,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         // DB error on creating outbound job for Part 1!
         outboundJob: {
           create: jest.fn().mockRejectedValue(new Error('PostgreSQL Connection Drop on OutboundJob')),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
         },
       } as unknown as PrismaService;
 
@@ -1873,6 +1942,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         },
         outboundJob: {
           updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
         },
       } as unknown as PrismaService;
 
@@ -2103,6 +2178,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         outboundJob: {
           updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
+        },
         message: {
           create: jest.fn().mockResolvedValue({ id: 'msg-tc25' }),
         },
@@ -2264,12 +2345,18 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         outboundJob: {
           updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
+        },
       } as unknown as PrismaService;
 
       const llmMock = {
         generateReply: jest.fn().mockImplementation((orgId, messages) => {
           llmReceivedMessages = messages;
-          return Promise.resolve('AI Reply');
+          return Promise.resolve({ content: 'AI Reply', toolCalls: [] });
         }),
       } as unknown as LlmService;
 
@@ -2510,6 +2597,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         outboundJob: {
           updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
+        },
       } as unknown as PrismaService;
 
       const whatsappMock = { sendMessage: jest.fn().mockResolvedValue({ ok: true }) } as unknown as WhatsAppService;
@@ -2586,6 +2679,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         },
         outboundJob: {
           updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
         },
         inboundDeduplication: {
           findUnique: jest.fn().mockResolvedValue(null),
@@ -2690,6 +2789,12 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         },
         outboundJob: {
           updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
         },
         inboundDeduplication: {
           findUnique: jest.fn().mockResolvedValue(null),
@@ -2936,6 +3041,1502 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
 
       const validErrors = await validate(validDto);
       expect(validErrors.length).toBe(0);
+    });
+  });
+
+  describe('TC-35: Stage 6 - Tool Calling: AI Cycle (Tool -> Result -> Text Reply)', () => {
+    it('should execute tool, pass result back to LLM, and send final assistant reply with cumulative tokens', async () => {
+      const activeFunction = {
+        id: 'fn-check-order',
+        agentId: 'agent-tc35',
+        name: 'check_order',
+        description: 'Проверка статуса заказа',
+        parameters: [{ name: 'order_id', type: 'string', description: 'ID заказа', required: true }],
+        responseMode: 'ai',
+        isActive: true,
+        afterAction: 'continue',
+        saveToVariables: false,
+        webhook: null,
+      };
+
+      const functionCallCreates: any[] = [];
+      const messagesCreated: any[] = [];
+      const whatsappSent: any[] = [];
+
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-tc35',
+            organizationId: 'org-tc35',
+            systemPrompt: 'Вы бот магазина',
+            model: 'gpt-4o-mini',
+            temperature: 0.7,
+            toolCallsLimit: 10,
+          }),
+        },
+        dialog: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'dialog-tc35',
+            clientPhone: '+79990000001',
+            clientName: 'Клиент 1',
+            variables: {},
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        message: {
+          findMany: jest.fn().mockResolvedValue([
+            { id: 'm1', senderType: 'CLIENT', content: 'Где мой заказ ORD-999?', createdAt: new Date() },
+          ]),
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockImplementation(({ data }) => {
+            const row = { id: `msg-${Date.now()}`, ...data };
+            messagesCreated.push(row);
+            return Promise.resolve(row);
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([activeFunction]),
+        },
+        functionCall: {
+          create: jest.fn().mockImplementation(({ data }) => {
+            functionCallCreates.push(data);
+            return Promise.resolve({ id: `fc-${Date.now()}`, ...data });
+          }),
+        },
+      } as unknown as PrismaService;
+
+      let callCount = 0;
+      let lastMessagesToLlm: any[] = [];
+      const llmMock = {
+        generateReply: jest.fn().mockImplementation((orgId, messages, options) => {
+          callCount++;
+          lastMessagesToLlm = messages;
+          if (callCount === 1) {
+            // First iteration: model calls tool
+            return Promise.resolve({
+              content: null,
+              toolCalls: [
+                {
+                  id: 'call_ord_1',
+                  name: 'check_order',
+                  arguments: JSON.stringify({ order_id: 'ORD-999' }),
+                },
+              ],
+              usage: { promptTokens: 12, completionTokens: 6 },
+            });
+          }
+          // Second iteration: model sees tool result and answers user
+          return Promise.resolve({
+            content: 'Заказ ORD-999 находится в пути.',
+            toolCalls: [],
+            usage: { promptTokens: 20, completionTokens: 10 },
+          });
+        }),
+      } as unknown as LlmService;
+
+      const bufferMock = {
+        takeBufferForProcessing: jest.fn().mockResolvedValue([
+          { messageId: 'm1', senderPhone: '+79990000001', text: 'Где мой заказ ORD-999?', timestamp: Date.now() },
+        ]),
+        commitProcessingBuffer: jest.fn().mockResolvedValue(undefined),
+        acquireDialogLock: jest.fn().mockResolvedValue('lock-tc35'),
+        releaseDialogLock: jest.fn().mockResolvedValue(true),
+        getBufferLength: jest.fn().mockResolvedValue(0),
+        getLastFragmentTimestamp: jest.fn().mockResolvedValue(0),
+      } as unknown as BufferService;
+
+      const whatsappMock = {
+        sendMessage: jest.fn().mockImplementation((agentId, phone, text) => {
+          whatsappSent.push({ agentId, phone, text });
+          return Promise.resolve({ ok: true });
+        }),
+      } as unknown as WhatsAppService;
+
+      const preSendMock = {
+        validateBeforeSend: jest.fn().mockResolvedValue({ canSend: true, reason: 'VALID' }),
+      } as unknown as PreSendValidatorService;
+
+      const queueMock = {
+        scheduleResumeJob: jest.fn(),
+        scheduleOutboundPartJob: jest.fn(),
+      } as unknown as OrchestratorQueueService;
+
+      const orchestrator = new OrchestratorService(
+        prismaMock,
+        bufferMock,
+        preSendMock,
+        splittingService,
+        llmMock,
+        whatsappMock,
+        queueMock,
+      );
+
+      await orchestrator.handleBufferJob(
+        { dialogId: 'dialog-tc35', agentId: 'agent-tc35', bufferSeconds: 0 },
+        { attemptsMade: 0, opts: { attempts: 3 } },
+      );
+
+      // Verify function call execution
+      expect(functionCallCreates.length).toBe(1);
+      expect(functionCallCreates[0].name).toBe('check_order');
+      expect(functionCallCreates[0].status).toBe('OK');
+      expect(functionCallCreates[0].arguments).toEqual({ order_id: 'ORD-999' });
+      expect(functionCallCreates[0].durationMs).toBeGreaterThanOrEqual(0);
+
+      // Verify LLM calls
+      expect(llmMock.generateReply).toHaveBeenCalledTimes(2);
+      const toolMsg = lastMessagesToLlm.find((m) => m.role === 'tool');
+      expect(toolMsg).toBeDefined();
+      expect(toolMsg.content).toContain('ORD-999');
+
+      // Verify WhatsApp delivery & tokens cumulative summation
+      expect(whatsappSent.length).toBe(1);
+      expect(whatsappSent[0].text).toBe('Заказ ORD-999 находится в пути.');
+
+      const outboundMsg = messagesCreated.find((m) => m.direction === 'OUTBOUND');
+      expect(outboundMsg).toBeDefined();
+      expect(outboundMsg.tokensUsed).toBe(48); // (12 + 6) + (20 + 10)
+    });
+  });
+
+  describe('TC-36: Stage 6 - Tool Calling: Template Mode with Substitution', () => {
+    it('should substitute {{param}} in templateText, send to client, and exit loop without 2nd LLM call', async () => {
+      const templateFunction = {
+        id: 'fn-template',
+        agentId: 'agent-tc36',
+        name: 'save_lead',
+        description: 'Сохранение лида',
+        parameters: [
+          { name: 'name', type: 'string', required: true },
+          { name: 'phone', type: 'string', required: true },
+        ],
+        responseMode: 'template',
+        templateText: 'Спасибо, {{name}}! Мы перезвоним на {{phone}}. Заявка #{{unknown_code}}.',
+        isActive: true,
+        afterAction: 'continue',
+        saveToVariables: false,
+        webhook: null,
+      };
+
+      const whatsappSent: any[] = [];
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-tc36',
+            organizationId: 'org-tc36',
+            systemPrompt: 'Prompt',
+            toolCallsLimit: 5,
+          }),
+        },
+        dialog: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'dialog-tc36',
+            clientPhone: '+79991234567',
+            clientName: 'Клиент',
+            variables: {},
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        message: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: 'msg-out-36' }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([templateFunction]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
+        },
+      } as unknown as PrismaService;
+
+      const llmMock = {
+        generateReply: jest.fn().mockResolvedValue({
+          content: null,
+          toolCalls: [
+            {
+              id: 'call-lead-1',
+              name: 'save_lead',
+              arguments: JSON.stringify({ name: 'Иван', phone: '+79001112233' }),
+            },
+          ],
+        }),
+      } as unknown as LlmService;
+
+      const bufferMock = {
+        takeBufferForProcessing: jest.fn().mockResolvedValue([
+          { messageId: 'm1', senderPhone: '+79991234567', text: 'Запишите меня: Иван, +79001112233', timestamp: Date.now() },
+        ]),
+        commitProcessingBuffer: jest.fn().mockResolvedValue(undefined),
+        acquireDialogLock: jest.fn().mockResolvedValue('lock-tc36'),
+        releaseDialogLock: jest.fn().mockResolvedValue(true),
+        getBufferLength: jest.fn().mockResolvedValue(0),
+        getLastFragmentTimestamp: jest.fn().mockResolvedValue(0),
+      } as unknown as BufferService;
+
+      const whatsappMock = {
+        sendMessage: jest.fn().mockImplementation((agentId, phone, text) => {
+          whatsappSent.push({ agentId, phone, text });
+          return Promise.resolve({ ok: true });
+        }),
+      } as unknown as WhatsAppService;
+
+      const preSendMock = {
+        validateBeforeSend: jest.fn().mockResolvedValue({ canSend: true, reason: 'VALID' }),
+      } as unknown as PreSendValidatorService;
+
+      const orchestrator = new OrchestratorService(
+        prismaMock,
+        bufferMock,
+        preSendMock,
+        splittingService,
+        llmMock,
+        whatsappMock,
+        {} as any,
+      );
+
+      await orchestrator.handleBufferJob(
+        { dialogId: 'dialog-tc36', agentId: 'agent-tc36', bufferSeconds: 0 },
+        { attemptsMade: 0, opts: { attempts: 3 } },
+      );
+
+      // LLM only called once!
+      expect(llmMock.generateReply).toHaveBeenCalledTimes(1);
+
+      // Template text substituted, unknown {{unknown_code}} kept as-is
+      expect(whatsappSent.length).toBe(1);
+      expect(whatsappSent[0].text).toBe('Спасибо, Иван! Мы перезвоним на +79001112233. Заявка #{{unknown_code}}.');
+    });
+  });
+
+  describe('TC-37: Stage 6 - Tool Calling: Silent Mode Without Sending', () => {
+    it('should execute function and terminate loop without dispatching messages to client', async () => {
+      const silentFunction = {
+        id: 'fn-silent',
+        agentId: 'agent-tc37',
+        name: 'log_analytics',
+        description: 'Логирование',
+        parameters: [{ name: 'event', type: 'string', required: true }],
+        responseMode: 'silent',
+        isActive: true,
+        afterAction: 'continue',
+        saveToVariables: false,
+        webhook: null,
+      };
+
+      const functionCallCreates: any[] = [];
+      const whatsappMock = {
+        sendMessage: jest.fn(),
+      } as unknown as WhatsAppService;
+
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-tc37',
+            organizationId: 'org-tc37',
+            systemPrompt: 'Prompt',
+            toolCallsLimit: 5,
+          }),
+        },
+        dialog: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'dialog-tc37',
+            clientPhone: '+79991234567',
+            clientName: 'Клиент',
+            variables: {},
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        message: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn(),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([silentFunction]),
+        },
+        functionCall: {
+          create: jest.fn().mockImplementation(({ data }) => {
+            functionCallCreates.push(data);
+            return Promise.resolve(data);
+          }),
+        },
+      } as unknown as PrismaService;
+
+      const llmMock = {
+        generateReply: jest.fn().mockResolvedValue({
+          content: null,
+          toolCalls: [
+            {
+              id: 'call-silent-1',
+              name: 'log_analytics',
+              arguments: JSON.stringify({ event: 'button_clicked' }),
+            },
+          ],
+        }),
+      } as unknown as LlmService;
+
+      const bufferMock = {
+        takeBufferForProcessing: jest.fn().mockResolvedValue([
+          { messageId: 'm1', senderPhone: '+79991234567', text: 'Клик', timestamp: Date.now() },
+        ]),
+        commitProcessingBuffer: jest.fn().mockResolvedValue(undefined),
+        acquireDialogLock: jest.fn().mockResolvedValue('lock-tc37'),
+        releaseDialogLock: jest.fn().mockResolvedValue(true),
+        getBufferLength: jest.fn().mockResolvedValue(0),
+        getLastFragmentTimestamp: jest.fn().mockResolvedValue(0),
+      } as unknown as BufferService;
+
+      const preSendMock = {
+        validateBeforeSend: jest.fn().mockResolvedValue({ canSend: true, reason: 'VALID' }),
+      } as unknown as PreSendValidatorService;
+
+      const orchestrator = new OrchestratorService(
+        prismaMock,
+        bufferMock,
+        preSendMock,
+        splittingService,
+        llmMock,
+        whatsappMock,
+        {} as any,
+      );
+
+      await orchestrator.handleBufferJob(
+        { dialogId: 'dialog-tc37', agentId: 'agent-tc37', bufferSeconds: 0 },
+        { attemptsMade: 0, opts: { attempts: 3 } },
+      );
+
+      expect(functionCallCreates.length).toBe(1);
+      expect(functionCallCreates[0].name).toBe('log_analytics');
+      expect(functionCallCreates[0].status).toBe('OK');
+      expect(whatsappMock.sendMessage).not.toHaveBeenCalled();
+      expect(prismaMock.message.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('TC-38: Stage 6 - Tool Calling: afterAction Pause (FUNCTION Reason)', () => {
+    it('should pause dialog with FUNCTION reason and schedule auto-resume if autoResumeHours > 0', async () => {
+      const pauseFunction = {
+        id: 'fn-pause',
+        agentId: 'agent-tc38',
+        name: 'escalate_to_human',
+        description: 'Передать оператору',
+        parameters: [],
+        responseMode: 'template',
+        templateText: 'Передано живому оператору.',
+        isActive: true,
+        afterAction: 'pause',
+        saveToVariables: false,
+        webhook: null,
+      };
+
+      const dialogUpdates: any[] = [];
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-tc38',
+            organizationId: 'org-tc38',
+            systemPrompt: 'Prompt',
+            pauseConfig: { autoResumeHours: 3 },
+            toolCallsLimit: 5,
+          }),
+        },
+        dialog: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'dialog-tc38',
+            clientPhone: '+79991234567',
+            clientName: 'Клиент',
+            variables: {},
+          }),
+          update: jest.fn().mockImplementation(({ data }) => {
+            dialogUpdates.push(data);
+            return Promise.resolve(data);
+          }),
+        },
+        message: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: 'msg-out-38' }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([pauseFunction]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
+        },
+      } as unknown as PrismaService;
+
+      const llmMock = {
+        generateReply: jest.fn().mockResolvedValue({
+          content: null,
+          toolCalls: [{ id: 'c-pause', name: 'escalate_to_human', arguments: '{}' }],
+        }),
+      } as unknown as LlmService;
+
+      const bufferMock = {
+        takeBufferForProcessing: jest.fn().mockResolvedValue([
+          { messageId: 'm1', senderPhone: '+79991234567', text: 'Позови человека', timestamp: Date.now() },
+        ]),
+        commitProcessingBuffer: jest.fn().mockResolvedValue(undefined),
+        acquireDialogLock: jest.fn().mockResolvedValue('lock-tc38'),
+        releaseDialogLock: jest.fn().mockResolvedValue(true),
+        getBufferLength: jest.fn().mockResolvedValue(0),
+        getLastFragmentTimestamp: jest.fn().mockResolvedValue(0),
+      } as unknown as BufferService;
+
+      const whatsappMock = {
+        sendMessage: jest.fn().mockResolvedValue({ ok: true }),
+      } as unknown as WhatsAppService;
+
+      const preSendMock = {
+        validateBeforeSend: jest.fn().mockResolvedValue({ canSend: true, reason: 'VALID' }),
+      } as unknown as PreSendValidatorService;
+
+      const queueMock = {
+        scheduleResumeJob: jest.fn().mockResolvedValue('resume-job-38'),
+      } as unknown as OrchestratorQueueService;
+
+      const orchestrator = new OrchestratorService(
+        prismaMock,
+        bufferMock,
+        preSendMock,
+        splittingService,
+        llmMock,
+        whatsappMock,
+        queueMock,
+      );
+
+      await orchestrator.handleBufferJob(
+        { dialogId: 'dialog-tc38', agentId: 'agent-tc38', bufferSeconds: 0 },
+        { attemptsMade: 0, opts: { attempts: 3 } },
+      );
+
+      // Verify dialog pause update
+      const pauseUpdate = dialogUpdates.find((d) => d.isPaused === true);
+      expect(pauseUpdate).toBeDefined();
+      expect(pauseUpdate.pauseReason).toBe('FUNCTION');
+      expect(pauseUpdate.pausedAt).toBeInstanceOf(Date);
+
+      // Verify scheduleResumeJob called with 3 hours (10800000 ms)
+      expect(queueMock.scheduleResumeJob).toHaveBeenCalledWith(
+        'dialog-tc38',
+        expect.any(Date),
+        3 * 3600000,
+      );
+    });
+  });
+
+  describe('TC-39: Stage 6 - Tool Calling: INVALID_ARGS with Self-Correction on 2nd Iteration', () => {
+    it('should return INVALID_ARGS for incorrect parameter types, allow model to correct itself, and succeed', async () => {
+      const budgetFunction = {
+        id: 'fn-budget',
+        agentId: 'agent-tc39',
+        name: 'set_budget',
+        description: 'Установить бюджет',
+        parameters: [{ name: 'amount', type: 'number', required: true }],
+        responseMode: 'ai',
+        isActive: true,
+        afterAction: 'continue',
+        saveToVariables: false,
+        webhook: null,
+      };
+
+      const functionCallCreates: any[] = [];
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-tc39',
+            organizationId: 'org-tc39',
+            systemPrompt: 'Prompt',
+            toolCallsLimit: 5,
+          }),
+        },
+        dialog: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'dialog-tc39',
+            clientPhone: '+79991234567',
+            clientName: 'Клиент',
+            variables: {},
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        message: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: 'msg-out-39' }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([budgetFunction]),
+        },
+        functionCall: {
+          create: jest.fn().mockImplementation(({ data }) => {
+            functionCallCreates.push(data);
+            return Promise.resolve(data);
+          }),
+        },
+      } as unknown as PrismaService;
+
+      let callIndex = 0;
+      const llmMock = {
+        generateReply: jest.fn().mockImplementation(() => {
+          callIndex++;
+          if (callIndex === 1) {
+            // Iteration 1: invalid argument type
+            return Promise.resolve({
+              content: null,
+              toolCalls: [{ id: 'tc-bad', name: 'set_budget', arguments: '{"amount":"не число"}' }],
+            });
+          }
+          if (callIndex === 2) {
+            // Iteration 2: model corrects itself (passing stringified number "5000" which orchestrator coerces)
+            return Promise.resolve({
+              content: null,
+              toolCalls: [{ id: 'tc-good', name: 'set_budget', arguments: '{"amount":"5000"}' }],
+            });
+          }
+          // Iteration 3: final answer
+          return Promise.resolve({
+            content: 'Бюджет 5000 успешно установлен.',
+            toolCalls: [],
+          });
+        }),
+      } as unknown as LlmService;
+
+      const bufferMock = {
+        takeBufferForProcessing: jest.fn().mockResolvedValue([
+          { messageId: 'm1', senderPhone: '+79991234567', text: 'Поставь бюджет', timestamp: Date.now() },
+        ]),
+        commitProcessingBuffer: jest.fn().mockResolvedValue(undefined),
+        acquireDialogLock: jest.fn().mockResolvedValue('lock-tc39'),
+        releaseDialogLock: jest.fn().mockResolvedValue(true),
+        getBufferLength: jest.fn().mockResolvedValue(0),
+        getLastFragmentTimestamp: jest.fn().mockResolvedValue(0),
+      } as unknown as BufferService;
+
+      const whatsappMock = {
+        sendMessage: jest.fn().mockResolvedValue({ ok: true }),
+      } as unknown as WhatsAppService;
+
+      const preSendMock = {
+        validateBeforeSend: jest.fn().mockResolvedValue({ canSend: true, reason: 'VALID' }),
+      } as unknown as PreSendValidatorService;
+
+      const orchestrator = new OrchestratorService(
+        prismaMock,
+        bufferMock,
+        preSendMock,
+        splittingService,
+        llmMock,
+        whatsappMock,
+        {} as any,
+      );
+
+      await orchestrator.handleBufferJob(
+        { dialogId: 'dialog-tc39', agentId: 'agent-tc39', bufferSeconds: 0 },
+        { attemptsMade: 0, opts: { attempts: 3 } },
+      );
+
+      expect(functionCallCreates.length).toBe(2);
+      expect(functionCallCreates[0].status).toBe('INVALID_ARGS');
+      expect(functionCallCreates[0].result).toContain('Ошибка аргументов');
+
+      expect(functionCallCreates[1].status).toBe('OK');
+      expect(functionCallCreates[1].arguments).toEqual({ amount: 5000 });
+
+      expect(whatsappMock.sendMessage).toHaveBeenCalledWith(
+        'agent-tc39',
+        '+79991234567',
+        'Бюджет 5000 успешно установлен.',
+      );
+    });
+  });
+
+  describe('TC-40: Stage 6 - Tool Calling: Iteration Limit (toolCallsLimit)', () => {
+    it('should terminate loop after toolCallsLimit iterations, log warning, and record lastError', async () => {
+      const loopFunction = {
+        id: 'fn-loop',
+        agentId: 'agent-tc40',
+        name: 'endless_tool',
+        description: 'Бесконечный вызов',
+        parameters: [],
+        responseMode: 'ai',
+        isActive: true,
+        afterAction: 'continue',
+        saveToVariables: false,
+        webhook: null,
+      };
+
+      const dialogUpdates: any[] = [];
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-tc40',
+            organizationId: 'org-tc40',
+            systemPrompt: 'Prompt',
+            toolCallsLimit: 3,
+          }),
+        },
+        dialog: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'dialog-tc40',
+            clientPhone: '+79991234567',
+            clientName: 'Клиент',
+            variables: {},
+          }),
+          update: jest.fn().mockImplementation(({ data }) => {
+            dialogUpdates.push(data);
+            return Promise.resolve(data);
+          }),
+        },
+        message: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn(),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([loopFunction]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
+        },
+      } as unknown as PrismaService;
+
+      const llmMock = {
+        generateReply: jest.fn().mockResolvedValue({
+          content: null,
+          toolCalls: [{ id: 'tc-loop', name: 'endless_tool', arguments: '{}' }],
+        }),
+      } as unknown as LlmService;
+
+      const bufferMock = {
+        takeBufferForProcessing: jest.fn().mockResolvedValue([
+          { messageId: 'm1', senderPhone: '+79991234567', text: 'Loop', timestamp: Date.now() },
+        ]),
+        commitProcessingBuffer: jest.fn().mockResolvedValue(undefined),
+        acquireDialogLock: jest.fn().mockResolvedValue('lock-tc40'),
+        releaseDialogLock: jest.fn().mockResolvedValue(true),
+        getBufferLength: jest.fn().mockResolvedValue(0),
+        getLastFragmentTimestamp: jest.fn().mockResolvedValue(0),
+      } as unknown as BufferService;
+
+      const whatsappMock = {
+        sendMessage: jest.fn(),
+      } as unknown as WhatsAppService;
+
+      const preSendMock = {
+        validateBeforeSend: jest.fn().mockResolvedValue({ canSend: true, reason: 'VALID' }),
+      } as unknown as PreSendValidatorService;
+
+      const orchestrator = new OrchestratorService(
+        prismaMock,
+        bufferMock,
+        preSendMock,
+        splittingService,
+        llmMock,
+        whatsappMock,
+        {} as any,
+      );
+
+      await orchestrator.handleBufferJob(
+        { dialogId: 'dialog-tc40', agentId: 'agent-tc40', bufferSeconds: 0 },
+        { attemptsMade: 0, opts: { attempts: 3 } },
+      );
+
+      // Loop ran exactly 3 times (toolCallsLimit = 3)
+      expect(llmMock.generateReply).toHaveBeenCalledTimes(3);
+
+      // Error recorded in dialog
+      const errorUpdate = dialogUpdates.find((d) => d.lastError === 'Превышен лимит вызовов функций');
+      expect(errorUpdate).toBeDefined();
+      expect(errorUpdate.lastErrorAt).toBeInstanceOf(Date);
+
+      // No message sent to client
+      expect(whatsappMock.sendMessage).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('TC-41: Stage 6 - Tool Calling: SSRF Protection', () => {
+    it('should block webhooks targeting 127.0.0.1 and 10.0.0.5 and record ERROR in FunctionCall', async () => {
+      const ssrfFunction127 = {
+        id: 'fn-ssrf-127',
+        agentId: 'agent-tc41',
+        name: 'call_loopback',
+        description: 'Loopback test',
+        parameters: [],
+        responseMode: 'ai',
+        isActive: true,
+        afterAction: 'continue',
+        saveToVariables: false,
+        webhook: { url: 'http://127.0.0.1:8080/secret' },
+      };
+
+      const functionCallCreates: any[] = [];
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-tc41',
+            organizationId: 'org-tc41',
+            systemPrompt: 'Prompt',
+            toolCallsLimit: 2,
+          }),
+        },
+        dialog: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'dialog-tc41',
+            clientPhone: '+79991234567',
+            clientName: 'Клиент',
+            variables: {},
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        message: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: 'msg-41' }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([ssrfFunction127]),
+        },
+        functionCall: {
+          create: jest.fn().mockImplementation(({ data }) => {
+            functionCallCreates.push(data);
+            return Promise.resolve(data);
+          }),
+        },
+      } as unknown as PrismaService;
+
+      let iter = 0;
+      const llmMock = {
+        generateReply: jest.fn().mockImplementation(() => {
+          iter++;
+          if (iter === 1) {
+            return Promise.resolve({
+              content: null,
+              toolCalls: [{ id: 'tc-ssrf-1', name: 'call_loopback', arguments: '{}' }],
+            });
+          }
+          return Promise.resolve({ content: 'Вебхук отклонен', toolCalls: [] });
+        }),
+      } as unknown as LlmService;
+
+      const bufferMock = {
+        takeBufferForProcessing: jest.fn().mockResolvedValue([
+          { messageId: 'm1', senderPhone: '+79991234567', text: 'SSRF', timestamp: Date.now() },
+        ]),
+        commitProcessingBuffer: jest.fn().mockResolvedValue(undefined),
+        acquireDialogLock: jest.fn().mockResolvedValue('lock-tc41'),
+        releaseDialogLock: jest.fn().mockResolvedValue(true),
+        getBufferLength: jest.fn().mockResolvedValue(0),
+        getLastFragmentTimestamp: jest.fn().mockResolvedValue(0),
+      } as unknown as BufferService;
+
+      const preSendMock = {
+        validateBeforeSend: jest.fn().mockResolvedValue({ canSend: true, reason: 'VALID' }),
+      } as unknown as PreSendValidatorService;
+
+      const orchestrator = new OrchestratorService(
+        prismaMock,
+        bufferMock,
+        preSendMock,
+        splittingService,
+        llmMock,
+        { sendMessage: jest.fn().mockResolvedValue({}) } as any,
+        {} as any,
+      );
+
+      await orchestrator.handleBufferJob(
+        { dialogId: 'dialog-tc41', agentId: 'agent-tc41', bufferSeconds: 0 },
+        { attemptsMade: 0, opts: { attempts: 3 } },
+      );
+
+      expect(functionCallCreates.length).toBe(1);
+      expect(functionCallCreates[0].status).toBe('ERROR');
+      expect(functionCallCreates[0].result).toContain('SSRF blocked');
+      expect(functionCallCreates[0].result).toContain('127.0.0.1');
+
+      // Also verify 10.0.0.5 is blocked via checkSsrf directly
+      await expect((orchestrator as any).checkSsrf('http://10.0.0.5:9000/internal')).rejects.toThrow(
+        /SSRF blocked: 10\.0\.0\.5 resolves to private\/loopback IP 10\.0\.0\.5/,
+      );
+    });
+  });
+
+  describe('TC-42: Stage 6 - Tool Calling: Webhook Idempotency-Key Header Consistency on Retries', () => {
+    it('should calculate sha256(dialogId + lastInboundClientMessageId + name + callIndexInTurn) and maintain it across retries', async () => {
+      const webhookFunction = {
+        id: 'fn-webhook',
+        agentId: 'agent-tc42',
+        name: 'sync_lead',
+        description: 'Webhook lead sync',
+        parameters: [{ name: 'lead_id', type: 'string', required: true }],
+        responseMode: 'ai',
+        isActive: true,
+        afterAction: 'continue',
+        saveToVariables: false,
+        webhook: {
+          url: 'https://example.com/api/sync',
+          headers: { 'X-Custom-Auth': 'secret-token-123' },
+        },
+      };
+
+      const capturedHeaders: any[] = [];
+      const originalFetch = global.fetch;
+      global.fetch = jest.fn().mockImplementation((url, opts) => {
+        capturedHeaders.push(opts.headers);
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          text: () => Promise.resolve('{"synced":true}'),
+        });
+      });
+
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-tc42',
+            organizationId: 'org-tc42',
+            systemPrompt: 'Prompt',
+            toolCallsLimit: 5,
+          }),
+        },
+        dialog: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'dialog-tc42',
+            clientPhone: '+79991234567',
+            clientName: 'Клиент',
+            variables: {},
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        message: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue({ id: 'msg-inbound-client-999' }),
+          create: jest.fn().mockResolvedValue({ id: 'msg-out-42' }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([webhookFunction]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
+        },
+      } as unknown as PrismaService;
+
+      const llmMock = {
+        generateReply: jest.fn().mockResolvedValueOnce({
+          content: null,
+          toolCalls: [{ id: 'tc-wh-1', name: 'sync_lead', arguments: '{"lead_id":"L-1"}' }],
+        }).mockResolvedValueOnce({
+          content: 'Готово',
+          toolCalls: [],
+        }),
+      } as unknown as LlmService;
+
+      const bufferMock = {
+        takeBufferForProcessing: jest.fn().mockResolvedValue([
+          { messageId: 'msg-inbound-client-999', senderPhone: '+79991234567', text: 'Sync lead', timestamp: Date.now() },
+        ]),
+        commitProcessingBuffer: jest.fn().mockResolvedValue(undefined),
+        acquireDialogLock: jest.fn().mockResolvedValue('lock-tc42'),
+        releaseDialogLock: jest.fn().mockResolvedValue(true),
+        getBufferLength: jest.fn().mockResolvedValue(0),
+        getLastFragmentTimestamp: jest.fn().mockResolvedValue(0),
+      } as unknown as BufferService;
+
+      const preSendMock = {
+        validateBeforeSend: jest.fn().mockResolvedValue({ canSend: true, reason: 'VALID' }),
+      } as unknown as PreSendValidatorService;
+
+      const orchestrator = new OrchestratorService(
+        prismaMock,
+        bufferMock,
+        preSendMock,
+        splittingService,
+        llmMock,
+        { sendMessage: jest.fn().mockResolvedValue({}) } as any,
+        {} as any,
+      );
+
+      try {
+        await orchestrator.handleBufferJob(
+          { dialogId: 'dialog-tc42', agentId: 'agent-tc42', bufferSeconds: 0 },
+          { attemptsMade: 0, opts: { attempts: 3 } },
+        );
+
+        const expectedIdempotencyKey = crypto
+          .createHash('sha256')
+          .update('dialog-tc42' + 'msg-inbound-client-999' + 'sync_lead' + '1')
+          .digest('hex');
+
+        expect(capturedHeaders.length).toBe(1);
+        expect(capturedHeaders[0]['Idempotency-Key']).toBe(expectedIdempotencyKey);
+        expect(capturedHeaders[0]['X-Custom-Auth']).toBe('secret-token-123');
+        expect(capturedHeaders[0]['Content-Type']).toBe('application/json');
+      } finally {
+        global.fetch = originalFetch;
+      }
+    });
+  });
+
+  describe('TC-43: Stage 6 - Tool Calling: Variables Merging (saveToVariables: true)', () => {
+    it('should merge parsed arguments into Dialog.variables in DB', async () => {
+      const varFunction = {
+        id: 'fn-vars',
+        agentId: 'agent-tc43',
+        name: 'set_profile',
+        description: 'Сохранить профиль',
+        parameters: [
+          { name: 'city', type: 'string', required: false },
+          { name: 'age', type: 'number', required: false },
+        ],
+        responseMode: 'ai',
+        isActive: true,
+        afterAction: 'continue',
+        saveToVariables: true,
+        webhook: null,
+      };
+
+      const updatedDialogs: any[] = [];
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-tc43',
+            organizationId: 'org-tc43',
+            systemPrompt: 'Prompt',
+            toolCallsLimit: 5,
+          }),
+        },
+        dialog: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'dialog-tc43',
+            clientPhone: '+79991234567',
+            clientName: 'Клиент',
+            variables: { existing_pref: 'dark_mode', age: 20 },
+          }),
+          update: jest.fn().mockImplementation(({ where, data }) => {
+            updatedDialogs.push(data);
+            return Promise.resolve(data);
+          }),
+        },
+        message: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: 'msg-43' }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([varFunction]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
+        },
+      } as unknown as PrismaService;
+
+      const llmMock = {
+        generateReply: jest.fn().mockResolvedValueOnce({
+          content: null,
+          toolCalls: [
+            {
+              id: 'tc-var-1',
+              name: 'set_profile',
+              arguments: JSON.stringify({ city: 'Алматы', age: '25' }),
+            },
+          ],
+        }).mockResolvedValueOnce({
+          content: 'Профиль сохранен',
+          toolCalls: [],
+        }),
+      } as unknown as LlmService;
+
+      const bufferMock = {
+        takeBufferForProcessing: jest.fn().mockResolvedValue([
+          { messageId: 'm1', senderPhone: '+79991234567', text: 'Мой город Алматы, возраст 25', timestamp: Date.now() },
+        ]),
+        commitProcessingBuffer: jest.fn().mockResolvedValue(undefined),
+        acquireDialogLock: jest.fn().mockResolvedValue('lock-tc43'),
+        releaseDialogLock: jest.fn().mockResolvedValue(true),
+        getBufferLength: jest.fn().mockResolvedValue(0),
+        getLastFragmentTimestamp: jest.fn().mockResolvedValue(0),
+      } as unknown as BufferService;
+
+      const orchestrator = new OrchestratorService(
+        prismaMock,
+        bufferMock,
+        { validateBeforeSend: jest.fn().mockResolvedValue({ canSend: true, reason: 'VALID' }) } as any,
+        splittingService,
+        llmMock,
+        { sendMessage: jest.fn().mockResolvedValue({}) } as any,
+        {} as any,
+      );
+
+      await orchestrator.handleBufferJob(
+        { dialogId: 'dialog-tc43', agentId: 'agent-tc43', bufferSeconds: 0 },
+        { attemptsMade: 0, opts: { attempts: 3 } },
+      );
+
+      const varUpdate = updatedDialogs.find((d) => d.variables !== undefined);
+      expect(varUpdate).toBeDefined();
+      expect(varUpdate.variables).toEqual({
+        existing_pref: 'dark_mode',
+        age: 25,
+        city: 'Алматы',
+      });
+    });
+  });
+
+  describe('TC-44: Stage 6 - Tool Calling: CRUD Validation & Rules', () => {
+    it('should enforce name uniqueness (409), templateText requirement (400), unique parameter names (400), and valid URLs', async () => {
+      const prismaMock = {
+        agent: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'agent-crud-1', organizationId: 'org-1' }),
+        },
+        agentFunction: {
+          findUnique: jest.fn().mockImplementation(({ where }) => {
+            if (where.agentId_name && where.agentId_name.name === 'existing_func') {
+              return Promise.resolve({ id: 'fn-existing', name: 'existing_func' });
+            }
+            return Promise.resolve(null);
+          }),
+          create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'fn-new', ...data })),
+        },
+      } as unknown as PrismaService;
+
+      const service = new FunctionsService(prismaMock);
+
+      // 1. Duplicate name throws 409 ConflictException
+      await expect(
+        service.create('org-1', 'agent-crud-1', {
+          name: 'existing_func',
+          description: 'Desc',
+          parameters: [],
+        } as any),
+      ).rejects.toThrow(ConflictException);
+
+      // 2. responseMode: 'template' without templateText throws 400 BadRequestException
+      await expect(
+        service.create('org-1', 'agent-crud-1', {
+          name: 'test_func',
+          description: 'Desc',
+          parameters: [],
+          responseMode: 'template',
+          templateText: '',
+        } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      // 3. Duplicate parameter names throws 400 BadRequestException
+      await expect(
+        service.create('org-1', 'agent-crud-1', {
+          name: 'test_func_2',
+          description: 'Desc',
+          parameters: [
+            { name: 'param1', type: 'string', description: 'p1', required: true },
+            { name: 'param1', type: 'number', description: 'p1 duplicate', required: false },
+          ],
+        } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      // 4. Invalid webhook protocol throws 400 BadRequestException
+      await expect(
+        service.create('org-1', 'agent-crud-1', {
+          name: 'test_func_3',
+          description: 'Desc',
+          parameters: [],
+          webhook: { url: 'ftp://files.example.com/hook' },
+        } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      // 5. DTO regex validation
+      const invalidNameDto1 = plainToInstance(CreateFunctionDto, {
+        name: '123_starts_with_digit',
+        description: 'Valid description',
+        parameters: [],
+      });
+      const errors1 = await validate(invalidNameDto1);
+      expect(errors1.length).toBeGreaterThanOrEqual(1);
+
+      const invalidNameDto2 = plainToInstance(CreateFunctionDto, {
+        name: 'UpperCaseName',
+        description: 'Valid description',
+        parameters: [],
+      });
+      const errors2 = await validate(invalidNameDto2);
+      expect(errors2.length).toBeGreaterThanOrEqual(1);
+
+      const validDto = plainToInstance(CreateFunctionDto, {
+        name: 'valid_func_name_123',
+        description: 'Valid description',
+        parameters: [{ name: 'param_a', type: 'string', description: 'valid param', required: true }],
+        responseMode: 'template',
+        templateText: 'Valid template {{param_a}}',
+      });
+      const errorsValid = await validate(validDto);
+      expect(errorsValid.length).toBe(0);
+    });
+  });
+
+  describe('Stage 6b: Functions Review Fixes (SSRF, Iteration Limit, Pause Preservation)', () => {
+    it('should reject webhook redirect 302 with ERROR without making second request', async () => {
+      const redirectFunction = {
+        id: 'fn-redirect',
+        agentId: 'agent-6b-1',
+        name: 'redirect_webhook',
+        description: 'Test redirect',
+        parameters: [],
+        responseMode: 'ai',
+        isActive: true,
+        afterAction: 'continue',
+        saveToVariables: false,
+        webhook: { url: 'https://example.com/redirect' },
+      };
+
+      const functionCallCreates: any[] = [];
+      const originalFetch = global.fetch;
+      const fetchSpy = jest.fn().mockResolvedValue({
+        status: 302,
+        ok: false,
+        headers: { get: () => 'https://evil.com/target' },
+      });
+      global.fetch = fetchSpy;
+
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-6b-1',
+            organizationId: 'org-6b-1',
+            systemPrompt: 'Prompt',
+            toolCallsLimit: 2,
+          }),
+        },
+        dialog: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'dialog-6b-1',
+            clientPhone: '+79991234567',
+            clientName: 'Клиент',
+            variables: {},
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        message: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: 'msg-6b-1' }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([redirectFunction]),
+        },
+        functionCall: {
+          create: jest.fn().mockImplementation(({ data }) => {
+            functionCallCreates.push(data);
+            return Promise.resolve(data);
+          }),
+        },
+      } as unknown as PrismaService;
+
+      let callIdx = 0;
+      const llmMock = {
+        generateReply: jest.fn().mockImplementation(() => {
+          callIdx++;
+          if (callIdx === 1) {
+            return Promise.resolve({
+              content: null,
+              toolCalls: [{ id: 'tc-redir', name: 'redirect_webhook', arguments: '{}' }],
+            });
+          }
+          return Promise.resolve({ content: 'Понял, ошибка', toolCalls: [] });
+        }),
+      } as unknown as LlmService;
+
+      const bufferMock = {
+        takeBufferForProcessing: jest.fn().mockResolvedValue([
+          { messageId: 'm1', senderPhone: '+79991234567', text: 'Test', timestamp: Date.now() },
+        ]),
+        commitProcessingBuffer: jest.fn().mockResolvedValue(undefined),
+        acquireDialogLock: jest.fn().mockResolvedValue('lock-6b-1'),
+        releaseDialogLock: jest.fn().mockResolvedValue(true),
+        getBufferLength: jest.fn().mockResolvedValue(0),
+        getLastFragmentTimestamp: jest.fn().mockResolvedValue(0),
+      } as unknown as BufferService;
+
+      const orchestrator = new OrchestratorService(
+        prismaMock,
+        bufferMock,
+        { validateBeforeSend: jest.fn().mockResolvedValue({ canSend: true, reason: 'VALID' }) } as any,
+        splittingService,
+        llmMock,
+        { sendMessage: jest.fn().mockResolvedValue({}) } as any,
+        {} as any,
+      );
+
+      try {
+        await orchestrator.handleBufferJob(
+          { dialogId: 'dialog-6b-1', agentId: 'agent-6b-1', bufferSeconds: 0 },
+          { attemptsMade: 0, opts: { attempts: 3 } },
+        );
+
+        // Fetch must be called with redirect: 'manual' and ONLY 1 time (no following redirects)
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        expect(fetchSpy.mock.calls[0][1].redirect).toBe('manual');
+
+        // FunctionCall record status: 'ERROR', message: 'Вебхук вернул редирект — запрещено'
+        expect(functionCallCreates.length).toBe(1);
+        expect(functionCallCreates[0].status).toBe('ERROR');
+        expect(functionCallCreates[0].result).toBe('Вебхук вернул редирект — запрещено');
+      } finally {
+        global.fetch = originalFetch;
+      }
+    });
+
+    it('should block IPv4-mapped IPv6 (::ffff:127.0.0.1, ::ffff:7f00:1) and Carrier-grade NAT (100.64.1.1)', async () => {
+      const orchestrator = new OrchestratorService(
+        {} as any,
+        {} as any,
+        {} as any,
+        splittingService,
+        {} as any,
+        {} as any,
+        {} as any,
+      );
+
+      // Unit check on isPrivateOrLoopbackIp
+      expect((orchestrator as any).isPrivateOrLoopbackIp('::ffff:127.0.0.1')).toBe(true);
+      expect((orchestrator as any).isPrivateOrLoopbackIp('::ffff:7f00:1')).toBe(true);
+      expect((orchestrator as any).isPrivateOrLoopbackIp('::ffff:7f00:0001')).toBe(true);
+      expect((orchestrator as any).isPrivateOrLoopbackIp('::ffff:10.0.0.1')).toBe(true);
+      expect((orchestrator as any).isPrivateOrLoopbackIp('100.64.1.1')).toBe(true);
+      expect((orchestrator as any).isPrivateOrLoopbackIp('100.127.255.254')).toBe(true);
+      expect((orchestrator as any).isPrivateOrLoopbackIp('100.128.0.1')).toBe(false);
+      expect((orchestrator as any).isPrivateOrLoopbackIp('8.8.8.8')).toBe(false);
+
+      // checkSsrf blocks URL resolving to 100.64.1.1
+      await expect((orchestrator as any).checkSsrf('http://100.64.1.1:8080/hook')).rejects.toThrow(
+        /SSRF blocked: 100\.64\.1\.1 resolves to private\/loopback IP 100\.64\.1\.1/,
+      );
+    });
+
+    it('should stream-read at most 4000 characters from webhook response body', async () => {
+      const largeContent = 'A'.repeat(6000);
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(largeContent));
+          controller.close();
+        },
+      });
+      const mockResponse = new Response(stream, { status: 200 });
+
+      const orchestrator = new OrchestratorService(
+        {} as any,
+        {} as any,
+        {} as any,
+        splittingService,
+        {} as any,
+        {} as any,
+        {} as any,
+      );
+
+      const result = await (orchestrator as any).readResponseBodyMaxChars(mockResponse, 4000);
+      expect(result.length).toBe(4000);
+      expect(result).toBe('A'.repeat(4000));
+    });
+
+    it('should NOT set lastError when silent mode triggers on the final iteration', async () => {
+      const silentFn = {
+        id: 'fn-silent-last',
+        agentId: 'agent-6b-last',
+        name: 'silent_final',
+        description: 'Silent final tool',
+        parameters: [],
+        responseMode: 'silent',
+        isActive: true,
+        afterAction: 'continue',
+        saveToVariables: false,
+        webhook: null,
+      };
+
+      const dialogUpdates: any[] = [];
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-6b-last',
+            organizationId: 'org-6b',
+            systemPrompt: 'Prompt',
+            toolCallsLimit: 1, // Only 1 iteration allowed!
+          }),
+        },
+        dialog: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'dialog-6b-last',
+            clientPhone: '+79991234567',
+            clientName: 'Клиент',
+            variables: {},
+          }),
+          update: jest.fn().mockImplementation(({ data }) => {
+            dialogUpdates.push(data);
+            return Promise.resolve(data);
+          }),
+        },
+        message: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn(),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([silentFn]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
+        },
+      } as unknown as PrismaService;
+
+      const llmMock = {
+        generateReply: jest.fn().mockResolvedValue({
+          content: null,
+          toolCalls: [{ id: 'tc-silent-last', name: 'silent_final', arguments: '{}' }],
+        }),
+      } as unknown as LlmService;
+
+      const bufferMock = {
+        takeBufferForProcessing: jest.fn().mockResolvedValue([
+          { messageId: 'm1', senderPhone: '+79991234567', text: 'Silent run', timestamp: Date.now() },
+        ]),
+        commitProcessingBuffer: jest.fn().mockResolvedValue(undefined),
+        acquireDialogLock: jest.fn().mockResolvedValue('lock-6b-last'),
+        releaseDialogLock: jest.fn().mockResolvedValue(true),
+        getBufferLength: jest.fn().mockResolvedValue(0),
+        getLastFragmentTimestamp: jest.fn().mockResolvedValue(0),
+      } as unknown as BufferService;
+
+      const orchestrator = new OrchestratorService(
+        prismaMock,
+        bufferMock,
+        { validateBeforeSend: jest.fn().mockResolvedValue({ canSend: true, reason: 'VALID' }) } as any,
+        splittingService,
+        llmMock,
+        { sendMessage: jest.fn() } as any,
+        {} as any,
+      );
+
+      await orchestrator.handleBufferJob(
+        { dialogId: 'dialog-6b-last', agentId: 'agent-6b-last', bufferSeconds: 0 },
+        { attemptsMade: 0, opts: { attempts: 3 } },
+      );
+
+      // Verify that lastError was NOT set to limit exceeded even though iteration === toolCallsLimit (1 === 1)
+      const limitExceededUpdate = dialogUpdates.find((d) => d.lastError === 'Превышен лимит вызовов функций');
+      expect(limitExceededUpdate).toBeUndefined();
+    });
+
+    it('should preserve OPERATOR_INTERVENTION and not overwrite with FUNCTION if dialog is already paused', async () => {
+      const pauseFn = {
+        id: 'fn-pause-check',
+        agentId: 'agent-6b-pause',
+        name: 'pause_tool',
+        description: 'Tool with pause after',
+        parameters: [],
+        responseMode: 'template',
+        templateText: 'Готово',
+        isActive: true,
+        afterAction: 'pause',
+        saveToVariables: false,
+        webhook: null,
+      };
+
+      const dialogUpdates: any[] = [];
+      const pausedAtOriginal = new Date('2026-10-28T12:00:00Z');
+
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-6b-pause',
+            organizationId: 'org-6b',
+            systemPrompt: 'Prompt',
+            pauseConfig: { autoResumeHours: 2 },
+            toolCallsLimit: 2,
+          }),
+        },
+        dialog: {
+          findUnique: jest.fn().mockImplementation(({ select }) => {
+            // Operator intervened in dialog during generation
+            return Promise.resolve({
+              id: 'dialog-6b-pause',
+              clientPhone: '+79991234567',
+              clientName: 'Клиент',
+              variables: {},
+              isPaused: true,
+              pauseReason: 'OPERATOR_INTERVENTION',
+              pausedAt: pausedAtOriginal,
+            });
+          }),
+          update: jest.fn().mockImplementation(({ data }) => {
+            dialogUpdates.push(data);
+            return Promise.resolve(data);
+          }),
+        },
+        message: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: 'msg-out-6b' }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        agentFunction: {
+          findMany: jest.fn().mockResolvedValue([pauseFn]),
+        },
+        functionCall: {
+          create: jest.fn().mockResolvedValue({}),
+        },
+      } as unknown as PrismaService;
+
+      const llmMock = {
+        generateReply: jest.fn().mockResolvedValue({
+          content: null,
+          toolCalls: [{ id: 'tc-pause-1', name: 'pause_tool', arguments: '{}' }],
+        }),
+      } as unknown as LlmService;
+
+      const bufferMock = {
+        takeBufferForProcessing: jest.fn().mockResolvedValue([
+          { messageId: 'm1', senderPhone: '+79991234567', text: 'Do pause', timestamp: Date.now() },
+        ]),
+        commitProcessingBuffer: jest.fn().mockResolvedValue(undefined),
+        acquireDialogLock: jest.fn().mockResolvedValue('lock-6b-pause'),
+        releaseDialogLock: jest.fn().mockResolvedValue(true),
+        getBufferLength: jest.fn().mockResolvedValue(0),
+        getLastFragmentTimestamp: jest.fn().mockResolvedValue(0),
+      } as unknown as BufferService;
+
+      const queueMock = {
+        scheduleResumeJob: jest.fn(),
+      } as unknown as OrchestratorQueueService;
+
+      const orchestrator = new OrchestratorService(
+        prismaMock,
+        bufferMock,
+        { validateBeforeSend: jest.fn().mockResolvedValue({ canSend: true, reason: 'VALID' }) } as any,
+        splittingService,
+        llmMock,
+        { sendMessage: jest.fn().mockResolvedValue({}) } as any,
+        queueMock,
+      );
+
+      await orchestrator.handleBufferJob(
+        { dialogId: 'dialog-6b-pause', agentId: 'agent-6b-pause', bufferSeconds: 0 },
+        { attemptsMade: 0, opts: { attempts: 3 } },
+      );
+
+      // Dialog pause must NOT be overwritten to 'FUNCTION'
+      const functionPauseUpdate = dialogUpdates.find((d) => d.pauseReason === 'FUNCTION');
+      expect(functionPauseUpdate).toBeUndefined();
+
+      // scheduleResumeJob must NOT be called
+      expect(queueMock.scheduleResumeJob).not.toHaveBeenCalled();
     });
   });
 });

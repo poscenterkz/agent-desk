@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui';
+import { pluralize } from '@/lib/format';
 import type { Message } from '@/lib/types';
 
 const authors = { CLIENT: 'Клиент', AGENT: 'ИИ', OPERATOR: 'Оператор' };
@@ -46,6 +47,14 @@ export function MessageBubble({ message, onRetry }: {
       } ${pending ? 'opacity-60' : ''}`}>
         {message.content}
       </div>
+      {message.senderType === 'AGENT' &&
+        typeof message.tokensUsed === 'number' &&
+        message.tokensUsed > 0 && (
+          <span className="text-[11px] text-secondary">
+            {message.tokensUsed}{' '}
+            {pluralize(message.tokensUsed, ['токен', 'токена', 'токенов'])}
+          </span>
+        )}
       {pending && <span role="status" className="text-xs text-secondary">Отправка…</span>}
       {failed && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-error-ink">

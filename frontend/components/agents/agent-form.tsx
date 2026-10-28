@@ -50,7 +50,8 @@ type ErrorField =
   | 'randomMax'
   | 'delayRange'
   | 'resume'
-  | 'delimiter';
+  | 'delimiter'
+  | 'toolCallsLimit';
 type Errors = Partial<Record<ErrorField, string>>;
 const labelClass = 'flex min-w-0 flex-col gap-1.5 text-[13px] font-semibold text-tertiary';
 const hintClass = 'text-xs font-normal leading-relaxed text-secondary';
@@ -98,6 +99,10 @@ function validate(agent: AgentInput): Errors {
       (!Number.isFinite(agent.pauseConfig.autoResumeHours) || agent.pauseConfig.autoResumeHours < 0)) {
     errors.resume = 'Введите число не меньше 0';
   }
+  const toolLimit = agent.toolCallsLimit ?? 10;
+  if (!Number.isInteger(toolLimit) || toolLimit < 1 || toolLimit > 30) {
+    errors.toolCallsLimit = 'Введите целое число от 1 до 30';
+  }
   return errors;
 }
 
@@ -116,6 +121,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
   const [errors, setErrors] = useState<Errors>({});
   const [loadError, setLoadError] = useState('');
   const [revision, setRevision] = useState(0);
+  const [functionsCount, setFunctionsCount] = useState(0);
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const dirty = JSON.stringify(agent) !== JSON.stringify(initial);
   const switchContainer = 'flex min-h-11 items-center justify-between gap-3 ' +
@@ -167,6 +173,11 @@ export function AgentForm({ agentId }: { agentId?: string }) {
       }
     }).finally(() => {
       if (!cancelled) setLoading(false);
+    });
+    api.functions(agentId).then(funcs => {
+      if (!cancelled) setFunctionsCount(funcs.length);
+    }).catch(() => {
+      if (!cancelled) setFunctionsCount(0);
     });
     return () => { cancelled = true; };
   }, [agentId, revision]);
@@ -263,8 +274,16 @@ export function AgentForm({ agentId }: { agentId?: string }) {
                 >
                   Удалить
                 </Button>
-                <Link href={`/dashboard/simulator?agentId=${encodeURIComponent(agentId)}`}
-                  className={buttonClasses('ghost')}>
+                <Link
+                  href={`/dashboard/agents/${encodeURIComponent(agentId)}/functions`}
+                  className={buttonClasses('ghost')}
+                >
+                  Функции · {functionsCount}
+                </Link>
+                <Link
+                  href={`/dashboard/simulator?agentId=${encodeURIComponent(agentId)}`}
+                  className={buttonClasses('ghost')}
+                >
                   Проверить в симуляторе
                 </Link>
               </>
@@ -344,6 +363,38 @@ export function AgentForm({ agentId }: { agentId?: string }) {
                   <FieldError text={errors.temperature} />
                 </label>
               </div>
+            </Card>
+            <Card className="flex flex-col gap-[18px]">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className={headingClass}>Функции</h2>
+                {agentId && (
+                  <Link
+                    href={`/dashboard/agents/${encodeURIComponent(agentId)}/functions`}
+                    className="text-xs font-bold text-accent hover:underline"
+                  >
+                    Управление функциями ({functionsCount}) →
+                  </Link>
+                )}
+              </div>
+              <p className={hintClass}>
+                Настройка вызова инструментов (tool calling)
+                моделью во время диалога
+              </p>
+              <label className={`${labelClass} max-w-[320px]`}>
+                Максимум вызовов функций за ответ
+                <Input
+                  type="number"
+                  min="1"
+                  max="30"
+                  value={Number.isNaN(agent.toolCallsLimit) ? '' : (agent.toolCallsLimit ?? 10)}
+                  onChange={event => setAgent(current => ({
+                    ...current,
+                    toolCallsLimit: event.target.valueAsNumber,
+                  }))}
+                />
+                <span className={hintClass}>От 1 до 30 (по умолчанию 10)</span>
+                <FieldError text={errors.toolCallsLimit} />
+              </label>
             </Card>
             <Card className="flex flex-col gap-[18px]">
               <h2 className={headingClass}>Буфер входящих сообщений</h2>

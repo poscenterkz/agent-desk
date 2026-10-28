@@ -111,6 +111,7 @@ model Agent {
   pauseConfig     Json?       @default("{\"userIntervention\": false, \"autoResumeHours\": 0, \"ignoreFirstMessage\": false, \"exemptionPhrases\": []}")
   keywordConfig   Json?       @default("{\"stopPhrases\": [], \"resumePhrases\": []}")
   timezone        String      @default("Europe/Moscow")
+  toolCallsLimit  Int         @default(10)
   
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
@@ -118,6 +119,7 @@ model Agent {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   dialogs        Dialog[]
   connections    WhatsAppConnection[]
+  functions      AgentFunction[]
 
   @@map("agents")
 }
@@ -156,6 +158,7 @@ model Dialog {
   lastError      String?      @db.Text
   lastErrorAt    DateTime?
   lastMessageAt  DateTime     @default(now())
+  variables      Json         @default("{}")
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
@@ -163,6 +166,7 @@ model Dialog {
   agent          Agent        @relation(fields: [agentId], references: [id], onDelete: Cascade)
   messages       Message[]
   outboundJobs   OutboundJob[]
+  functionCalls  FunctionCall[]
 
   @@unique([organizationId, agentId, externalChatId])
   @@unique([agentId, clientPhone])
@@ -224,4 +228,44 @@ model RefreshToken {
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("refresh_tokens")
+}
+
+model AgentFunction {
+  id              String         @id @default(uuid()) @db.Uuid
+  agentId         String         @db.Uuid
+  isActive        Boolean        @default(true)
+  name            String
+  description     String         @db.Text
+  parameters      Json           @default("[]")
+  responseMode    String         @default("ai") // 'ai' | 'template' | 'silent'
+  templateText    String?        @db.Text
+  afterAction     String         @default("continue") // 'continue' | 'pause'
+  saveToVariables Boolean        @default(true)
+  webhook         Json?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  agent           Agent          @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  functionCalls   FunctionCall[]
+
+  @@unique([agentId, name])
+  @@map("agent_functions")
+}
+
+model FunctionCall {
+  id         String         @id @default(uuid()) @db.Uuid
+  dialogId   String         @db.Uuid
+  functionId String?        @db.Uuid
+  name       String
+  arguments  Json
+  result     String         @db.Text
+  status     String         // 'OK' | 'ERROR' | 'INVALID_ARGS'
+  durationMs Int
+  createdAt  DateTime       @default(now())
+
+  dialog     Dialog         @relation(fields: [dialogId], references: [id], onDelete: Cascade)
+  function   AgentFunction? @relation(fields: [functionId], references: [id], onDelete: SetNull)
+
+  @@index([dialogId, createdAt])
+  @@map("function_calls")
 }

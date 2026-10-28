@@ -72,4 +72,12 @@ export class DialogsController {
   ) {
     return this.dialogsService.setBanStatus(dialogId, orgId, body.isBanned);
   }
+
+  @Get(':id/function-calls')
+  async getFunctionCalls(
+    @Param('id') dialogId: string,
+    @CurrentUser('organizationId') orgId: string,
+  ) {
+    return this.dialogsService.getFunctionCalls(dialogId, orgId);
+  }
 }

@@ -1,4 +1,7 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import * as dns from 'dns';
+import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { BufferService, BufferedFragment } from './buffer.service';
 import { PreSendValidatorService } from './pre-send-validator.service';
@@ -33,6 +36,7 @@ export class OrchestratorService implements OnModuleInit {
     private readonly llmService: LlmService,
     private readonly whatsappService: WhatsAppService,
     private readonly queueService: OrchestratorQueueService,
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
   onModuleInit() {
@@ -654,115 +658,572 @@ export class OrchestratorService implements OnModuleInit {
       });
     }
 
-    // Call LLM Service (respects tenant concurrency limit)
-    const rawReply = await this.llmService.generateReply(agent.organizationId, llmMessages, {
-      model: agent.model,
-      temperature: agent.temperature,
+    // Fetch active functions for agent (Stage 6)
+    const activeFunctions = await this.prisma.agentFunction.findMany({
+      where: { agentId, isActive: true },
     });
 
-    // Pre-send validation immediately prior to initial dispatch
-    const preCheck = await this.preSendValidator.validateBeforeSend(dialogId, jobCreatedAt);
-    if (!preCheck.canSend) {
-      this.logger.warn(`Aborted AI delivery for dialog ${dialogId}: Reason: ${preCheck.reason}`);
-      return rawReply;
+    const tools = activeFunctions.map((fn) => {
+      const params = (fn.parameters as any[]) || [];
+      const properties: Record<string, any> = {};
+      const required: string[] = [];
+
+      for (const p of params) {
+        properties[p.name] = {
+          type: p.type,
+          description: p.description || '',
+        };
+        if (p.required) {
+          required.push(p.name);
+        }
+      }
+
+      return {
+        name: fn.name,
+        description: fn.description,
+        parameters: {
+          type: 'object',
+          properties,
+          required,
+        },
+      };
+    });
+
+    const toolCallsLimit = Math.min(Math.max(Number(agent.toolCallsLimit ?? 10), 1), 30);
+    let iteration = 0;
+    let totalTokensUsed = 0;
+    let finalReplyContent: string | null = null;
+    let shouldPauseAfter = false;
+    let completedNormally = false;
+
+    let lastInboundClientMessageId: string | null = null;
+    let callIndexInTurn = 0;
+
+    // Tool execution loop up to toolCallsLimit (Stage 6 Item 4)
+    while (iteration < toolCallsLimit) {
+      iteration++;
+
+      // Call LLM Service (respects tenant concurrency limit)
+      const llmResult = await this.llmService.generateReply(agent.organizationId, llmMessages, {
+        model: agent.model,
+        temperature: agent.temperature,
+        tools: tools.length > 0 ? tools : undefined,
+      });
+
+      const replyContent = llmResult.content;
+      const toolCalls = llmResult.toolCalls || [];
+      const usage = llmResult.usage;
+
+      if (usage) {
+        totalTokensUsed += (usage.promptTokens || 0) + (usage.completionTokens || 0);
+      }
+
+      // If no tool calls requested by model, this is the final answer
+      if (toolCalls.length === 0) {
+        finalReplyContent = replyContent;
+        completedNormally = true;
+        break;
+      }
+
+      // Add assistant message with toolCalls to memory history
+      llmMessages.push({
+        role: 'assistant',
+        content: replyContent || null,
+        toolCalls,
+      });
+
+      let hasTemplateInIteration = false;
+      let templateTextInIteration: string | null = null;
+      let allSilentInIteration = true;
+
+      // Execute each tool call in order
+      for (const tc of toolCalls) {
+        callIndexInTurn++;
+        const startTime = Date.now();
+
+        const targetFn = activeFunctions.find((f) => f.name === tc.name);
+
+        if (!targetFn || !targetFn.isActive) {
+          const durationMs = Date.now() - startTime;
+          const result = 'Функция недоступна';
+          await this.prisma.functionCall.create({
+            data: {
+              dialogId,
+              functionId: targetFn ? targetFn.id : null,
+              name: tc.name,
+              arguments: {},
+              result,
+              status: 'ERROR',
+              durationMs,
+            },
+          });
+          llmMessages.push({
+            role: 'tool',
+            toolCallId: tc.id,
+            content: result,
+          });
+          allSilentInIteration = false;
+          continue;
+        }
+
+        // a. Parse & validate arguments
+        let parsedArgs: any = {};
+        let parseError: string | null = null;
+        try {
+          parsedArgs =
+            typeof tc.arguments === 'string'
+              ? JSON.parse(tc.arguments || '{}')
+              : tc.arguments || {};
+        } catch (e: any) {
+          parseError = `Некорректный JSON аргументов: ${e.message}`;
+        }
+
+        if (!parseError) {
+          const params = (targetFn.parameters as any[]) || [];
+          for (const p of params) {
+            let val = parsedArgs[p.name];
+            if (p.required && (val === undefined || val === null || val === '')) {
+              parseError = `Отсутствует обязательный параметр "${p.name}"`;
+              break;
+            }
+            if (val !== undefined && val !== null) {
+              if (p.type === 'number') {
+                if (typeof val === 'string' && val.trim() !== '' && !isNaN(Number(val))) {
+                  parsedArgs[p.name] = Number(val);
+                } else if (typeof val !== 'number' || isNaN(val)) {
+                  parseError = `Параметр "${p.name}" должен быть числом`;
+                  break;
+                }
+              } else if (p.type === 'boolean') {
+                if (typeof val === 'string' && (val === 'true' || val === 'false')) {
+                  parsedArgs[p.name] = val === 'true';
+                } else if (typeof val !== 'boolean') {
+                  parseError = `Параметр "${p.name}" должен быть boolean`;
+                  break;
+                }
+              } else if (p.type === 'string') {
+                if (typeof val !== 'string') {
+                  parsedArgs[p.name] = String(val);
+                }
+              }
+            }
+          }
+        }
+
+        if (parseError) {
+          const durationMs = Date.now() - startTime;
+          const result = `Ошибка аргументов: ${parseError}`;
+          await this.prisma.functionCall.create({
+            data: {
+              dialogId,
+              functionId: targetFn.id,
+              name: targetFn.name,
+              arguments: parsedArgs || {},
+              result,
+              status: 'INVALID_ARGS',
+              durationMs,
+            },
+          });
+          llmMessages.push({
+            role: 'tool',
+            toolCallId: tc.id,
+            content: result,
+          });
+          allSilentInIteration = false;
+          continue;
+        }
+
+        // c. saveToVariables -> merge in Dialog.variables
+        if (targetFn.saveToVariables) {
+          const currentVars = (dialog.variables as Record<string, any>) || {};
+          const updatedVars = { ...currentVars, ...parsedArgs };
+          dialog.variables = updatedVars;
+          await this.prisma.dialog.update({
+            where: { id: dialogId },
+            data: { variables: updatedVars },
+          });
+        }
+
+        // d. Webhook execution with SSRF check
+        let callStatus = 'OK';
+        let callResult = '';
+
+        const webhookConfig = targetFn.webhook as any;
+        if (webhookConfig && webhookConfig.url) {
+          try {
+            await this.checkSsrf(webhookConfig.url);
+
+            if (!lastInboundClientMessageId) {
+              const lastClientMsg = await this.prisma.message.findFirst({
+                where: { dialogId, direction: 'INBOUND', senderType: 'CLIENT' },
+                orderBy: { createdAt: 'desc' },
+              });
+              lastInboundClientMessageId = lastClientMsg?.id || 'no-client-msg';
+            }
+
+            const idempotencyKey = crypto
+              .createHash('sha256')
+              .update(`${dialogId}${lastInboundClientMessageId}${targetFn.name}${callIndexInTurn}`)
+              .digest('hex');
+
+            const headers: Record<string, string> = {
+              'Content-Type': 'application/json',
+              'Idempotency-Key': idempotencyKey,
+              ...(webhookConfig.headers || {}),
+            };
+
+            const webhookPayload = {
+              function: targetFn.name,
+              arguments: parsedArgs,
+              dialog: {
+                id: dialog.id,
+                clientPhone: dialog.clientPhone,
+                clientName: dialog.clientName,
+                variables: dialog.variables,
+              },
+              agentId: agent.id,
+            };
+
+            const webhookRes = await fetch(webhookConfig.url, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify(webhookPayload),
+              signal: AbortSignal.timeout(10000),
+              redirect: 'manual',
+            });
+
+            if (webhookRes.status >= 300 && webhookRes.status < 400) {
+              callStatus = 'ERROR';
+              callResult = 'Вебхук вернул редирект — запрещено';
+            } else if (!webhookRes.ok) {
+              const resText = await this.readResponseBodyMaxChars(webhookRes, 4000);
+              callStatus = 'ERROR';
+              callResult = `Ошибка вебхука HTTP ${webhookRes.status}: ${resText}`;
+            } else {
+              const resText = await this.readResponseBodyMaxChars(webhookRes, 4000);
+              callStatus = 'OK';
+              callResult = resText;
+            }
+          } catch (err: any) {
+            callStatus = 'ERROR';
+            callResult = `Ошибка вебхука: ${err.message || 'Network error'}`.slice(0, 4000);
+          }
+        } else {
+          // e. Without webhook
+          callStatus = 'OK';
+          callResult = JSON.stringify({ ok: true, saved: parsedArgs });
+        }
+
+        const durationMs = Date.now() - startTime;
+        await this.prisma.functionCall.create({
+          data: {
+            dialogId,
+            functionId: targetFn.id,
+            name: targetFn.name,
+            arguments: parsedArgs,
+            result: callResult,
+            status: callStatus,
+            durationMs,
+          },
+        });
+
+        llmMessages.push({
+          role: 'tool',
+          toolCallId: tc.id,
+          content: callResult,
+        });
+
+        // Check afterAction pause
+        if (callStatus === 'OK' && targetFn.afterAction === 'pause') {
+          shouldPauseAfter = true;
+        }
+
+        // Check responseMode
+        if (targetFn.responseMode === 'template') {
+          hasTemplateInIteration = true;
+          const rendered = (targetFn.templateText || '').replace(
+            /\{\{([a-zA-Z0-9_]+)\}\}/g,
+            (match, pName) => {
+              if (pName in parsedArgs && parsedArgs[pName] !== undefined && parsedArgs[pName] !== null) {
+                return String(parsedArgs[pName]);
+              }
+              return match;
+            },
+          );
+          templateTextInIteration = rendered;
+        }
+
+        if (targetFn.responseMode !== 'silent') {
+          allSilentInIteration = false;
+        }
+      }
+
+      // Response mode checks after this iteration
+      if (hasTemplateInIteration && templateTextInIteration !== null) {
+        finalReplyContent = templateTextInIteration;
+        completedNormally = true;
+        break;
+      }
+
+      if (allSilentInIteration) {
+        finalReplyContent = null;
+        completedNormally = true;
+        break;
+      }
     }
 
-    // Save full assistant message to DB with PENDING status (Item 5)
-    const assistantMessage = await this.prisma.message.create({
-      data: {
-        dialogId,
-        direction: 'OUTBOUND',
-        senderType: 'AGENT',
-        content: rawReply,
-        status: 'PENDING',
-      },
+    if (!completedNormally) {
+      this.logger.warn(`Превышен лимит вызовов функций для диалога ${dialogId} (limit: ${toolCallsLimit})`);
+      await this.prisma.dialog.update({
+        where: { id: dialogId },
+        data: {
+          lastError: 'Превышен лимит вызовов функций',
+          lastErrorAt: new Date(),
+        },
+      });
+    }
+
+    // Dispatch reply to client if finalReplyContent is available
+    if (finalReplyContent) {
+      const preCheck = await this.preSendValidator.validateBeforeSend(dialogId, jobCreatedAt);
+      if (!preCheck.canSend) {
+        this.logger.warn(`Aborted AI delivery for dialog ${dialogId}: Reason: ${preCheck.reason}`);
+        if (shouldPauseAfter) {
+          await this.applyFunctionPause(dialogId, agent);
+        }
+        return finalReplyContent;
+      }
+
+      const assistantMessage = await this.prisma.message.create({
+        data: {
+          dialogId,
+          direction: 'OUTBOUND',
+          senderType: 'AGENT',
+          content: finalReplyContent,
+          tokensUsed: totalTokensUsed,
+          status: 'PENDING',
+        },
+      });
+
+      await this.prisma.dialog.update({
+        where: { id: dialogId },
+        data: {
+          lastMessageAt: new Date(),
+        },
+      });
+
+      const splittingConfig = (agent.splittingConfig as any) || {};
+      const isSplittingEnabled = splittingConfig?.enabled ?? false;
+
+      const parts = this.splittingService.splitResponse(finalReplyContent, {
+        enabled: isSplittingEnabled,
+        delimiter: splittingConfig?.delimiter ?? 'double_newline',
+        customDelimiter: splittingConfig?.customDelimiter,
+        delayMode: splittingConfig?.delayMode ?? 'fixed',
+        fixedDelaySeconds: splittingConfig?.fixedDelaySeconds ?? 2,
+        randomMinSeconds: splittingConfig?.randomMinSeconds ?? 2,
+        randomMaxSeconds: splittingConfig?.randomMaxSeconds ?? 5,
+      });
+
+      if (parts.length > 0) {
+        try {
+          await this.whatsappService.sendMessage(agentId, dialog.clientPhone, parts[0].content);
+        } catch (err: any) {
+          this.logger.error(`Failed to send initial AI reply part 0: ${err.message}`);
+          try {
+            await this.prisma.message.update({
+              where: { id: assistantMessage.id },
+              data: { status: 'FAILED' },
+            });
+          } catch (updateErr: any) {
+            this.logger.error(`Failed to mark assistant message FAILED: ${updateErr.message}`);
+          }
+          throw err;
+        }
+      }
+
+      // --- CRITICAL BOUNDARY: Part 0 delivered ---
+      try {
+        if (parts.length > 0) {
+          await this.prisma.message.update({
+            where: { id: assistantMessage.id },
+            data: { status: 'SENT' },
+          });
+        }
+
+        if (parts.length > 1) {
+          for (let i = 1; i < parts.length; i++) {
+            const part = parts[i];
+            const outboundJob = await this.prisma.outboundJob.create({
+              data: {
+                dialogId,
+                jobId: `outbound__${dialogId}__${Date.now()}__${part.partIndex}`,
+                status: 'PENDING',
+                content: part.content,
+                scheduledFor: new Date(Date.now() + part.delayMs),
+              },
+            });
+
+            await this.queueService.scheduleOutboundPartJob(
+              {
+                outboundJobId: outboundJob.id,
+                dialogId,
+                agentId,
+                clientPhone: dialog.clientPhone,
+                content: part.content,
+                jobCreatedAt: jobCreatedAt.toISOString(),
+              },
+              part.delayMs,
+              outboundJob.jobId,
+            );
+          }
+        }
+      } catch (postDeliveryErr: any) {
+        this.logger.error(
+          `Post-delivery failure after Part 0 was sent for dialog ${dialogId}: ${postDeliveryErr.message}. Suppressing error to avoid duplicate messages to client.`,
+        );
+      }
+    }
+
+    if (shouldPauseAfter) {
+      await this.applyFunctionPause(dialogId, agent);
+    }
+
+    return finalReplyContent ?? '';
+  }
+
+  private async applyFunctionPause(dialogId: string, agent: any): Promise<void> {
+    const currentDialog = await this.prisma.dialog.findUnique({
+      where: { id: dialogId },
+      select: { isPaused: true, pauseReason: true, pausedAt: true },
     });
 
+    if (currentDialog?.isPaused) {
+      this.logger.debug(
+        `Dialog ${dialogId} is already paused (reason: ${currentDialog.pauseReason}); skipping function pause overwrite`,
+      );
+      return;
+    }
+
+    const now = new Date();
     await this.prisma.dialog.update({
       where: { id: dialogId },
       data: {
-        lastMessageAt: new Date(),
+        isPaused: true,
+        pausedAt: now,
+        pauseReason: 'FUNCTION',
       },
     });
 
-    // Check message splitting settings (Stage 5 Item 7)
-    const splittingConfig = (agent.splittingConfig as any) || {};
-    const isSplittingEnabled = splittingConfig?.enabled ?? false;
+    const pauseConfig = agent.pauseConfig as any;
+    const autoResumeHours = Number(pauseConfig?.autoResumeHours ?? pauseConfig?.interval_hours ?? 0);
+    if (autoResumeHours > 0) {
+      const delayMs = Math.round(autoResumeHours * 3600000);
+      await this.queueService.scheduleResumeJob(dialogId, now, delayMs);
+    }
+  }
 
-    const parts = this.splittingService.splitResponse(rawReply, {
-      enabled: isSplittingEnabled,
-      delimiter: splittingConfig?.delimiter ?? 'double_newline',
-      customDelimiter: splittingConfig?.customDelimiter,
-      delayMode: splittingConfig?.delayMode ?? 'fixed',
-      fixedDelaySeconds: splittingConfig?.fixedDelaySeconds ?? 2,
-      randomMinSeconds: splittingConfig?.randomMinSeconds ?? 2,
-      randomMaxSeconds: splittingConfig?.randomMaxSeconds ?? 5,
-    });
-
-    // Part 0 (first part) is sent immediately
-    if (parts.length > 0) {
+  private async readResponseBodyMaxChars(response: any, maxChars: number = 4000): Promise<string> {
+    if (response?.body && typeof response.body.getReader === 'function') {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let result = '';
       try {
-        await this.whatsappService.sendMessage(agentId, dialog.clientPhone, parts[0].content);
-      } catch (err: any) {
-        this.logger.error(`Failed to send initial AI reply part 0: ${err.message}`);
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          result += decoder.decode(value, { stream: true });
+          if (result.length >= maxChars) {
+            result = result.slice(0, maxChars);
+            try {
+              await reader.cancel();
+            } catch {}
+            break;
+          }
+        }
+      } catch {
+        // Suppress reader stream interruption errors
+      } finally {
         try {
-          await this.prisma.message.update({
-            where: { id: assistantMessage.id },
-            data: { status: 'FAILED' },
-          });
-        } catch (updateErr: any) {
-          this.logger.error(`Failed to mark assistant message FAILED: ${updateErr.message}`);
+          reader.releaseLock();
+        } catch {}
+      }
+      return result;
+    }
+    if (typeof response?.text === 'function') {
+      const text = await response.text();
+      return text.slice(0, maxChars);
+    }
+    return '';
+  }
+
+  private async checkSsrf(urlString: string): Promise<void> {
+    const parsedUrl = new URL(urlString);
+    if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+      throw new Error(`Запрещенный протокол вебхука: ${parsedUrl.protocol}`);
+    }
+
+    const allowPrivate =
+      process.env.ALLOW_PRIVATE_WEBHOOKS === 'true' ||
+      this.configService?.get<string>('ALLOW_PRIVATE_WEBHOOKS') === 'true';
+
+    if (allowPrivate) {
+      return;
+    }
+
+    const lookups = await dns.promises.lookup(parsedUrl.hostname, { all: true });
+
+    for (const entry of lookups) {
+      const ip = entry.address;
+      if (this.isPrivateOrLoopbackIp(ip)) {
+        throw new Error(`SSRF blocked: ${parsedUrl.hostname} resolves to private/loopback IP ${ip}`);
+      }
+    }
+  }
+
+  private isPrivateOrLoopbackIp(ip: string): boolean {
+    let normalized = ip.toLowerCase().trim();
+
+    // IPv4-mapped IPv6 normalization (::ffff:a.b.c.d or ::ffff:hex1:hex2)
+    if (normalized.startsWith('::ffff:')) {
+      const rest = normalized.slice(7);
+      if (rest.includes('.')) {
+        normalized = rest;
+      } else {
+        const hexParts = rest.split(':');
+        if (hexParts.length === 2) {
+          const g1 = parseInt(hexParts[0], 16);
+          const g2 = parseInt(hexParts[1], 16);
+          if (!isNaN(g1) && !isNaN(g2)) {
+            normalized = [
+              (g1 >> 8) & 0xff,
+              g1 & 0xff,
+              (g2 >> 8) & 0xff,
+              g2 & 0xff,
+            ].join('.');
+          }
         }
-        // Error BEFORE/DURING part 0 delivery: must throw to trigger BullMQ retry!
-        throw err;
       }
     }
 
-    // --- CRITICAL BOUNDARY: Part 0 has been delivered to client (Stage 4 Item 2) ---
-    // Any error AFTER this point MUST NOT throw, because client already received part 0.
-    // Errors must be logged, and task is considered successful (commitProcessingBuffer, no BullMQ duplicate retry).
-    try {
-      if (parts.length > 0) {
-        await this.prisma.message.update({
-          where: { id: assistantMessage.id },
-          data: { status: 'SENT' },
-        });
+    if (normalized.includes('.')) {
+      const parts = normalized.split('.').map(Number);
+      if (parts.length === 4 && parts.every((n) => !isNaN(n) && n >= 0 && n <= 255)) {
+        const [a, b] = parts;
+        if (a === 127) return true; // 127.0.0.0/8 (loopback)
+        if (a === 10) return true;  // 10.0.0.0/8 (private)
+        if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 (private)
+        if (a === 192 && b === 168) return true; // 192.168.0.0/16 (private)
+        if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local)
+        if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (Carrier-grade NAT)
+        if (a === 0) return true;   // 0.0.0.0/8
       }
-
-      // Parts 1..N are scheduled as BullMQ delayed jobs with OutboundJob tracking
-      if (parts.length > 1) {
-        for (let i = 1; i < parts.length; i++) {
-          const part = parts[i];
-          const outboundJob = await this.prisma.outboundJob.create({
-            data: {
-              dialogId,
-              jobId: `outbound__${dialogId}__${Date.now()}__${part.partIndex}`,
-              status: 'PENDING',
-              content: part.content,
-              scheduledFor: new Date(Date.now() + part.delayMs),
-            },
-          });
-
-          await this.queueService.scheduleOutboundPartJob(
-            {
-              outboundJobId: outboundJob.id,
-              dialogId,
-              agentId,
-              clientPhone: dialog.clientPhone,
-              content: part.content,
-              jobCreatedAt: jobCreatedAt.toISOString(),
-            },
-            part.delayMs,
-            outboundJob.jobId,
-          );
-        }
-      }
-    } catch (postDeliveryErr: any) {
-      this.logger.error(
-        `Post-delivery failure after Part 0 was sent for dialog ${dialogId}: ${postDeliveryErr.message}. Suppressing error to avoid duplicate messages to client.`,
-      );
     }
 
-    return rawReply;
+    if (normalized === '::1' || normalized === '::') return true;
+    if (normalized.startsWith('fc') || normalized.startsWith('fd')) return true; // fc00::/7 (unique local)
+    if (normalized.startsWith('fe80')) return true; // fe80::/10 (link-local)
+
+    return false;
   }
 }

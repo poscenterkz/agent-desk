@@ -10,6 +10,7 @@ import { LlmModule } from './modules/llm/llm.module';
 import { OrchestratorModule } from './modules/orchestrator/orchestrator.module';
 import { DialogsModule } from './modules/dialogs/dialogs.module';
 import { MockModule } from './modules/mock/mock.module';
+import { FunctionsModule } from './modules/functions/functions.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { MockModule } from './modules/mock/mock.module';
     OrchestratorModule,
     DialogsModule,
     MockModule,
+    FunctionsModule,
   ],
 })
 export class AppModule {}

@@ -1,10 +1,16 @@
-export function pluralRu(n: number, forms: [string, string, string]): string {
+export function pluralize(n: number, forms: [string, string, string]): string {
   const value = Math.abs(n) % 100;
   const last = value % 10;
   if (value >= 11 && value <= 14) return forms[2];
   if (last === 1) return forms[0];
   if (last >= 2 && last <= 4) return forms[1];
   return forms[2];
+}
+
+export const pluralRu = pluralize;
+
+export function formatTokensCount(n: number): string {
+  return `${n} ${pluralize(n, ['токен', 'токена', 'токенов'])}`;
 }
 
 function dayDifference(date: Date, now: Date): number {
@@ -35,6 +41,7 @@ export function formatMessageDay(value: string, now = new Date()): string {
 export function pauseReasonLabel(reason: import('./types').PauseReason): string {
   if (reason === 'OPERATOR_INTERVENTION') return 'оператор ответил';
   if (reason === 'STOP_PHRASE') return 'клиент написал стоп-фразу';
+  if (reason === 'FUNCTION') return 'сработала функция';
   return 'пауза вручную';
 }
 
