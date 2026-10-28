@@ -1,0 +1,2650 @@
+<?xml version="1.0" encoding="utf-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+			<url>
+				<loc>https://doc.nextbot.ru</loc>
+				<priority>1</priority>
+				<lastmod>2026-01-14T07:43:38.405Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/what-is-nextbot</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-02-11T06:20:58.177Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/kak-rabotaet-ii-agent</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-10-26T07:58:01.351Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/use-cases</loc>
+				<priority>0.84</priority>
+				<lastmod>2025-12-10T10:48:51.105Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/use-cases/pc-repair</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/use-cases/sell_sofas</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/kak-nachat</loc>
+				<priority>0.84</priority>
+				<lastmod>2025-11-21T10:39:33.260Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/kak-nachat/registration</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-16T06:26:36.695Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/kak-nachat/korotkii-opros</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/kak-nachat/vvodnoe-obuchenie</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-05-22T07:52:34.889Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/kak-nachat/sozdanie-agenta</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/kak-nachat/napolnenie-bazy-znanii</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/kak-nachat/dobavlenie-funkcii</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/kak-nachat/publikaciya-agenta-i-poluchenie-zayavok</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/intensiv</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-09-08T05:52:15.658Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/intensiv/chto-takoe-ii-agent-i-nextbot</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-08T06:00:53.966Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/intensiv/glossarii-osnovnye-terminy-ii-i-nextbot</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-08T09:07:19.732Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/intensiv/vozmozhnosti-i-ogranicheniya-ii-agentov-i-nextbot</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-08T06:21:24.756Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/intensiv/podgotovte-proekt-dlya-raboty-na-intensive</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-08T06:21:24.756Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/programma-obucheniya</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-10-27T11:20:32.612Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/programma-obucheniya/kak-budet-prokhodit-obuchenie</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-27T11:20:32.612Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/programma-obucheniya/kak-vybrat-biznes-dlya-vnedreniya-ii-agentov</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-27T11:20:32.612Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/programma-obucheniya/kak-issledovat-biznes-process-pered-razrabotkoi-ii-agenta</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-27T11:20:32.612Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/programma-obucheniya/kak-na-osnove-issledovaniya-sobrat-arkhitekturu-ii-agenta</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-27T11:20:32.612Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/getting-started/programma-obucheniya/kak-perenesti-arkhitekturu-agenta-v-nextbot</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-27T11:20:32.612Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/akkaunt</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-10-16T06:26:36.695Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/akkaunt/bezopasnost</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/akkaunt/nastroiki</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/dialogi</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-06-12T11:35:21.517Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/agents</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-08-03T05:08:48.922Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-10-07T09:21:16.601Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/system-prompt</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-02T11:31:10.058Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/system-prompt/generaciya-i-modifikaciya-prompta</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/system-prompt/sovety-po-promptingu</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-08-27T08:38:12.708Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/system-prompt/instrukcii-v-otlozhennykh-i-sistemnykh-soobsheniyakh</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-08-27T08:48:46.855Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/system-prompt/primery-i-razbory-promptov</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/system-prompt/peremennye-v-prompte</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-17T06:25:06.288Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/polzovatelskie-peremennye</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-02T08:50:29.981Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/polzovatelskie-peremennye/sozdanie-i-redaktirovanie-peremennykh</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-17T06:25:06.288Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/polzovatelskie-peremennye/upravlenie-peremennymi-v-funkciyakh-i-scenariyakh</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-17T06:25:06.288Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/yazykovye-modeli</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-05T07:33:53.004Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/temperatura</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-25T05:13:13.758Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/optimizaciya-istorii-dialoga</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/upravlenie-aktivnostyu-agenta</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/vtoroi-pilot</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-08-03T07:17:39.165Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/upravlenie-dialogom-po-klyuchevym-frazam</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/bufer-soobshenii</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/delenie-soobshenii</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-03T12:02:34.653Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/formatirovanie-teksta.-markdown</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/data-i-vremya</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/limit-rashodov-na-agenta</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/limit-rashodov-na-polzovatelya</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/limit-vyzovov-funkcii</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/raspisanie-raboty-ii-agenta</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/golosovye-soobsheniya-i-izobrazheniya</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-03T10:15:11.358Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/golosovye-soobsheniya-i-izobrazheniya/rabota-s-failami.-golosovye-soobsheniya</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-01T12:28:19.030Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/golosovye-soobsheniya-i-izobrazheniya/izobrazheniya</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-09-03T12:18:12.006Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/golosovye-soobsheniya-i-izobrazheniya/video</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-09-07T09:59:48.683Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/dokumenty</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-20T10:44:12.964Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/faily</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-03T10:15:11.358Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/otlozhennaya-otpravka</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-08-27T08:38:12.708Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/setting-up-agent/svoi-klyuch-openai</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-25T05:13:13.758Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/chat</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/rassylki</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-08-31T08:50:43.078Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/rassylki/sozdanie-kampanii-cherez-menyu-rassylki</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-08-31T08:50:43.078Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/rassylki/sozdanie-rassylki-cherez-dialogi</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-08-31T08:50:43.078Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/knowledge-base</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-01-29T10:04:47.655Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/knowledge-base/baza-znanii</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/knowledge-base/dokumenty</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/knowledge-base/gitbook</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/knowledge-base/openai-dokumenty</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/knowledge-base/veb-poisk</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/knowledge-base/tablicy</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/knowledge-base/tablicy/sozdanie-tablicy-vruchnuyu</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/knowledge-base/tablicy/sozdanie-tablicy-iz-faila</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/knowledge-base/tablicy/poisk-v-tablice</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/knowledge-base/tablicy/sovety-po-rabote-i-nastroike-tablic</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/knowledge-base/spravochniki</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-01-29T08:52:58.785Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii/kak-nastroit-scenarii</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii/sobytiya-scenariev</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii/dopolnitelnye-usloviya</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii/dopolnitelnye-usloviya/sostoyanie-dannykh-v-crm</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii/dopolnitelnye-usloviya/proverka-podpiski-telegram</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii/deistviya-v-scenariyakh</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii/deistviya-v-scenariyakh/konstruktor-soobshenii</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii/primery-scenariev</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-26T07:58:01.351Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii-ustarevshee</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii-ustarevshee/vidy-scenariev</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii-ustarevshee/dopolnitelnye-usloviya</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii-ustarevshee/deistviya-v-scenariyakh</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii-ustarevshee/konstruktor-soobshenii</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii-ustarevshee/primery-scenariev</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/scenarii-ustarevshee/proverka-podpiski-telegram</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-01-29T09:09:38.895Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/create-function</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/function-parameters</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/activating-functions</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/reaction-to-execution</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/behavior-scenario</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-17T06:25:06.288Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/amocrm</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/kommo</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/bitrix24</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-29T06:54:00.935Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/adminu-v-messendzher</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-23T09:09:26.755Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/adminu-v-messendzher/sending-result</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/adminu-v-messendzher/whatsapp</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/adminu-v-messendzher/max</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/adminu-v-messendzher/max-bot</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/adminu-v-messendzher/na-pochtu</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-23T09:59:49.641Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/envycrm</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/u-on.travel</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/custom-api</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-17T06:25:06.288Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-17T06:25:06.288Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python/ispolzovanie-rest-api</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-07-03T09:12:01.916Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python/podklyuchenie-i-rabota-s-google-tablicam</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python/podklyuchenie-i-rabota-s-google-tablicam/zapis-v-google-tablicu</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-02-26T13:18:00.007Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python/podklyuchenie-i-rabota-s-google-tablicam/chtenie-iz-google-tablicy</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-02-26T13:17:59.988Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python/podklyuchenie-i-rabota-s-google-tablicam/kalkulyator-summy-zakaza-primer-realizacii</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python/otpravka-e-mail</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-23T09:59:49.641Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-06-17T14:26:01.185Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2/generaciya-koda-s-ii</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-06-15T14:44:42.123Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2/instrukciya-dlya-ai-assistenta</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-06-25T11:34:27.363Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2/shablony-python-script</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-06-16T07:46:32.218Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2/zapros-biblioteki</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-07-01T08:02:24.415Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2/universalnyi-algoritm-po-razrabotke-kastomnykh-integracii</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-07-30T12:00:14.168Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2/sozdanie-servera-dlya-resheniya-nestandartnykh-zadach</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-08-26T08:38:14.766Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2/sozdanie-servera-dlya-resheniya-nestandartnykh-zadach/chto-takoe-server-i-zachem-on-nuzhen</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-08-26T08:38:14.766Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2/sozdanie-servera-dlya-resheniya-nestandartnykh-zadach/kakie-zadachi-mozhno-reshat-s-pomoshchyu-servera</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-08-26T08:38:14.766Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2/sozdanie-servera-dlya-resheniya-nestandartnykh-zadach/kogda-nuzhen-server-a-kogda-dostatochno-gotovykh-instrumentov</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-08-26T08:38:14.766Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2/sozdanie-servera-dlya-resheniya-nestandartnykh-zadach/kak-sozdat-server-s-pomoshchyu-neirosetei</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-08-26T08:38:14.766Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2/sozdanie-servera-dlya-resheniya-nestandartnykh-zadach/chto-uchityvat-pri-razmeshchenii-i-ekspluatacii-servera</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-08-26T08:38:14.766Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2/keisy-kastomnykh-integracii</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-07-30T12:07:07.957Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2/keisy-kastomnykh-integracii/keis-poisk-blizhaishego-filiala-seti-kafe</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-07-31T08:43:56.748Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2/keisy-kastomnykh-integracii/keis-uluchshennoe-raspoznavanie-izobrazhenii-google-vision-api</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-07-31T10:55:29.626Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-v.2/keisy-kastomnykh-integracii/keis-umnye-napominaniya-cherez-python-skript</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-08-26T08:38:14.766Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/sozdanie-python-skriptov-s-pomoshchyu-ii</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/shablony-python-script</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/spravochnik-python-script-v2</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/zapros-biblioteki</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/kastomnye-integracii</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/kastomnye-integracii/universalnyi-algoritm-po-razrabotke-kastomnykh-integracii</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/kastomnye-integracii/keis-poisk-blizhaishego-filiala-seti-kafe</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/kastomnye-integracii/keis-uluchshennoe-raspoznavanie-izobrazhenii-google-vision-api</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/kastomnye-integracii/keis-umnye-napominaniya-cherez-python-skript</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/sozdanie-servera-dlya-resheniya-nestandartnykh-zadach</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/sozdanie-servera-dlya-resheniya-nestandartnykh-zadach/chto-takoe-server-i-zachem-on-nuzhen</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/sozdanie-servera-dlya-resheniya-nestandartnykh-zadach/kakie-zadachi-mozhno-reshat-s-pomoshchyu-servera</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/sozdanie-servera-dlya-resheniya-nestandartnykh-zadach/kogda-nuzhen-server-a-kogda-dostatochno-gotovykh-instrumentov</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/sozdanie-servera-dlya-resheniya-nestandartnykh-zadach/kak-sozdat-server-s-pomoshchyu-neirosetei</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/sozdanie-servera-dlya-resheniya-nestandartnykh-zadach/chto-uchityvat-pri-razmeshchenii-i-ekspluatacii-servera</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/python-script-v1-ustarevshee</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/python-script-v1-ustarevshee/osnovnaya-informaciya</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/python-script-v1-ustarevshee/ispolzovanie-rest-api</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/python-script-v1-ustarevshee/podklyuchenie-i-rabota-s-google-tablicam</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/python-script-v1-ustarevshee/podklyuchenie-i-rabota-s-google-tablicam/zapis-v-google-tablicu</loc>
+				<priority>0.35</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/python-script-v1-ustarevshee/podklyuchenie-i-rabota-s-google-tablicam/chtenie-iz-google-tablicy</loc>
+				<priority>0.35</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/python-script-v1-ustarevshee/podklyuchenie-i-rabota-s-google-tablicam/kalkulyator-summy-zakaza-primer-realizacii</loc>
+				<priority>0.35</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/python-script-chernovik/python-script-v1-ustarevshee/otpravka-e-mail</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-10-22T08:14:31.400Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/google-calendar</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/poisk-v-tablice</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/dobavit-kontekst-v-dialog</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-08-27T08:38:12.708Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/peredavaemye-znacheniya-v-otchete-ili-v-deistvii</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-16T07:01:47.945Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/yandex.metrica</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/yclients</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/yclients/etapy-nastroiki-funkcii-s-deistviem-yclients</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/yclients/deistvie-yclients-poluchit-sobytiya</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/yclients/deistvie-yclients-sozdat-sobytie</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/yclients/deistvie-yclients-udalit-sobytie</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/yclients/deistvie-yclients-poluchit-informaciyu-o-usluge</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/yclients/deistvie-yclients-poluchit-informaciyu-o-specialiste</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/yclients/deistvie-yclients-poluchit-informaciyu-o-zapisyakh-klienta</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/yclients/nastroika-parametrov-specialist_name-i-service_name</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/altegio</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/altegio/etapy-nastroiki-funkcii-s-deistviem-altegio</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/altegio/deistvie-altegio-poluchit-sobytiya</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/altegio/deistvie-altegio-sozdat-sobytie</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/altegio/deistvie-altegio-udalit-sobytie</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/altegio/deistvie-altegio-poluchit-informaciyu-o-usluge</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/altegio/deistvie-altegio-poluchit-informaciyu-o-specialiste</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/altegio/deistvie-altegio-poluchit-informaciyu-o-zapisyakh-klienta</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/altegio/nastroika-parametrov-specialist_name-i-service_name</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/robokassa</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/zablokirovat-polzovatelya</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/otpravit-otlozhennoe-soobshenie</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-08-03T08:13:48.475Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/vklyuchit-vyklyuchit-funkcii</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/vklyuchit-vyklyuchit-scenarii</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/upravlenie-peremennymi</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-17T06:25:06.288Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/vyzov-agenta</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-02T07:43:45.883Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/forma-personalnykh-dannykh</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/forma-personalnykh-dannykh/kak-nachat-ispolzovat-formu-personalnykh-dannykh</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/forma-personalnykh-dannykh/otobrazhenie-formy</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/forma-personalnykh-dannykh/dobavlenie-deistviya-forma-personalnykh-dannykh</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/forma-personalnykh-dannykh/polya-formy-personalnykh-dannykh</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/forma-personalnykh-dannykh/parametry-otpravki-formy</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/forma-personalnykh-dannykh/stili-formy-personalnykh-dannykh</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/forma-personalnykh-dannykh/deistviya-posle-otpravki-formy</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/forma-personalnykh-dannykh/deistviya-posle-otpravki-formy/deistvie-posle-otpravki-pdn-formy-custom-api</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/forma-personalnykh-dannykh/deistviya-posle-otpravki-formy/deistvie-posle-otpravki-pdn-formy-adminu-v-messendzher</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/forma-personalnykh-dannykh/deistviya-posle-otpravki-formy/deistvie-posle-otpravki-pdn-formy-python-script</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/forma-personalnykh-dannykh/deistviya-posle-otpravki-formy/deistvie-posle-otpravki-pdn-formy-python-script/raschyot-stoimosti-zakaza-+-otpravka-dannykh-po-rest-api-+-email-primer-realizacii</loc>
+				<priority>0.35</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/sending-result/forma-personalnykh-dannykh/deistviya-posle-otpravki-formy/deistvie-posle-otpravki-pdn-formy-yclients</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/dopolnitelnye-nastroiki</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/functions/otpravka-otlozhennogo-soobsheniya</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/obuchenie</loc>
+				<priority>0.84</priority>
+				<lastmod>2025-09-25T05:54:33.474Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/obuchenie/kak-obuchit-svoyu-model</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-09-30T12:25:15.744Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/telegram</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-16T06:39:34.935Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/telegram/podklyuchenie</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-16T06:39:34.935Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/telegram/podklyuchenie/chat-bot</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/telegram/podklyuchenie/gruppa</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-06-19T06:47:39.865Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/telegram/podklyuchenie/lichnyi-akkaunt-s-business</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-10-16T06:39:34.935Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/telegram/poluchenie-otchetov</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/telegram/rabota-v-gruppakh</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/telegram/instrukciya-dlya-podklyucheniya-telegram-cherez-master-podklyuchenii</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/telegram/peredacha-metok-iz-telegram-s-ispolzovaniem-deep-linking</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/telegram/gostevoi-rezhim</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-03T09:12:01.916Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/waba</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-16T06:50:32.883Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/waba/izmeneniya-tarifikacii-whatsapp</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-09-25T10:02:29.585Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/waba/otlichie-waba-ot-obychnogo-whatsapp</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-01T07:47:39.174Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/waba/pravilo-24-chasov</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-01T07:36:50.044Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/waba/shablony-waba</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-01T07:34:47.265Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/waba/ogranicheniya-i-limity-waba</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-01T07:42:04.388Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/waba/rekomendacii-do-podklyucheniya-waba</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-21T07:42:05.931Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/waba/kak-podklyuchit-waba</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-09-30T10:16:18.828Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/waba/rezhim-coexistence</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-09-30T10:09:19.810Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/waba/stoimost-waba</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-23T12:12:17.702Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/waba/baza-kontaktov</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-10T14:35:33.582Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/waba/ispolzovanie-waba-dlya-rassylok</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-01T07:45:15.922Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/waba/perenos-nomera-whatsapp-iz-drugogo-bsp-v-gupshup-cherez-embedded-signup-flow</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-06-12T07:53:35.477Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/waba/rabota-bez-verifikacii-kompanii</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-08-21T08:09:48.243Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/whatsapp</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-07T09:02:07.818Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/lichnyi-telegram</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-16T06:39:34.935Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/wazzup</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-11T03:42:48.627Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/max</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-11T03:42:48.627Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/max/lichnyi-max</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-30T07:04:34.351Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/max/osobennosti-ogranicheniya-i-blokirovki-max</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-06-25T06:23:04.367Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/max/max-bot</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-09-11T03:42:48.627Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/max/peredacha-metok-iz-max-bot-s-ispolzovaniem-deep-linking</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-03T09:12:01.916Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/instagram</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/instagram/podklyuchenie-i-pervaya-nastroika</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-09-22T08:03:46.716Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/instagram/chto-mozhno-avtomatizirovat-v-instagram</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/instagram/gotovye-scenarii-dlya-instagram</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/instagram/oshibki-i-reshenie-problem</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/avito</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-09T12:33:30.745Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/avitopro</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-17T13:13:22.900Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/avitopro/podklyuchenie-akkaunta</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/avitopro/upravlenie-obyavleniyami</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/avitopro/nastroika-uvedomlenii</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/avitopro/scenarii-povedeniya-ii</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/avitopro/pochemu-ii-agent-na-avito-otvechaet-tolko-v-odnoi-kategorii</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/avitopro/spisok-sotrudnikov</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-16T07:01:47.945Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/cian</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-10T10:18:20.166Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/chat-na-sait</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-05T13:24:03.836Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/chat-na-sait/vidzhet-dlya-saita</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-12T14:13:41.580Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/chat-na-sait/chat-lending-na-veb-sait-iframe</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-10-05T13:42:16.249Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/chat-na-sait/stili-formy-personalnykh-dannykh-v-chate-na-sait</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/vk</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-13T08:12:35.718Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/jivo</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/notion</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-01-29T10:09:30.631Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/notion/connection</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/notion/import</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/notion/create-table</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/notion/set-rule</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/notion/additional-instructions</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/notion/primery</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/notion/primery/remont-telefonov</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/notion/primery/magazin-cvetov</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/notion/limit-zapisei</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/notion/chastye-oshibki</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/bitrix24</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-02T08:48:35.199Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/bitrix24/podklyuchenie</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-15T08:52:28.146Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/bitrix24/podklyuchenie/podklyuchenie-nextbot-kak-kanal</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-09-02T05:22:42.673Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/bitrix24/podklyuchenie/podklyuchenie-nextbot-kak-chatbot</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-08-03T05:08:48.922Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/bitrix24/podklyuchenie/podklyuchenie-nextbot-kak-chatbot/vtoroi-pilot-bitrix24</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/bitrix24/primer-ispolzovaniya</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/bitrix24/skrytye-komandy-vnutri-chata-bitrix24</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/bitrix24/otpravka-shablonnykh-soobshenii-v-whatsapp-iz-bitrix24</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-30T08:47:11.601Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/bitrix24/otpravka-shablonnykh-soobshenii-v-telegram-iz-bitrix24-+-robot</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-30T08:05:29.773Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/bitrix24/otpravka-soobshenii-v-maks-iz-bitrix24-robot</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-30T11:53:08.467Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/bitrix24/spisok-vozmozhnykh-znachenii</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-09-01T13:12:58.968Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/amocrm</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-02T08:48:35.200Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/amocrm/podklyuchenie</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-15T08:52:28.146Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/amocrm/podklyuchenie/kommunikaciya-cherez-nextbot</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-09-02T05:29:29.872Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/amocrm/podklyuchenie/kommunikaciya-cherez-amocrm</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-09-01T08:16:02.863Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/amocrm/podklyuchenie/kommunikaciya-cherez-amocrm/vtoroi-pilot-amocrm</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/amocrm/spisok-vozmozhnykh-znachenii</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-09-01T12:40:00.677Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/amocrm/otpravka-shablonnykh-soobshenii-v-whatsapp-iz-amocrm</loc>
+				<priority>0.59</priority>
+				<lastmod>2025-05-27T06:59:50.883Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/kommo</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-02T08:48:35.201Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/kommo/podklyuchenie</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-15T08:52:28.146Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/kommo/podklyuchenie/kommunikaciya-cherez-nextbot</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-09-02T05:29:29.873Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/kommo/podklyuchenie/kommunikaciya-cherez-kommo</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/kommo/podklyuchenie/kommunikaciya-cherez-kommo/vtoroi-pilot-kommo</loc>
+				<priority>0.42</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/kommo/otpravka-shablonnykh-soobshenii-v-whatsapp-iz-kommo</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-01-29T06:32:46.726Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/kommo/spisok-vozmozhnykh-znachenii</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-09-01T13:15:44.600Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/yclients</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-03-25T09:42:39.067Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/yclients/podklyuchenie-integracii-s-yclients</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-05-25T08:35:01.727Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/yclients/uvedomleniya-v-whatsapp-i-max-pri-sozdanii-udalenii-zapisi-v-yclients</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-09-15T10:02:55.321Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/yclients/nastroika-peredachi-tekushei-daty-i-vremeni</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-03-25T10:13:02.667Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/yclients/master-sozdaniya-funkcii-yclients</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-03-25T09:55:18.586Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/yclients/nastroika-napominanii-yclients</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-01-30T12:31:55.475Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/yclients/cvet-zapisei-agenta-v-yclients</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-09-10T18:50:05.643Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/yclients/nastroika-ii-agenta-dlya-raboty-s-yclients</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-01-30T12:37:38.231Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/altegio</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-03-25T09:30:07.331Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/altegio/podklyuchenie-integracii-s-altegio</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-05-25T09:21:01.790Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/altegio/uvedomleniya-v-whatsapp-i-max-pri-sozdanii-udalenii-zapisi-v-altegio</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-06-12T07:53:35.477Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/altegio/nastroika-peredachi-tekushei-daty-i-vremeni</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-02-26T10:46:19.930Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/altegio/master-sozdaniya-funkcii-altegio</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-03-25T09:25:49.053Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/altegio/nastroika-napominanii-altegio</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-01-30T12:31:55.781Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/altegio/cvet-zapisei-agenta-v-yclients</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-09-10T18:50:05.645Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/altegio/nastroika-ii-agenta-dlya-raboty-s-altegio</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-01-30T12:37:38.231Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/u-on</loc>
+				<priority>0.7</priority>
+				<lastmod>2025-11-18T05:34:01.795Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/google-kalendar</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-01-29T10:13:54.803Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/google-kalendar/sozdat-sobytie</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/google-kalendar/poluchit-sobytiya</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/google-kalendar/udalit-sobytie</loc>
+				<priority>0.59</priority>
+				<lastmod>2025-03-07T09:41:17.165Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/google-kalendar/poluchit-dostupnoe-vremya</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/google-kalendar/shablony-funkcii-dlya-raboty-s-google-calendar</loc>
+				<priority>0.59</priority>
+				<lastmod>2025-12-10T11:11:51.428Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/google-kalendar/nastroika-ii-agenta-dlya-raboty-s-google-kalendar</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-02-25T10:48:08.476Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/elevenlabs</loc>
+				<priority>0.7</priority>
+				<lastmod>2025-09-24T16:28:11.481Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/google-tablicy</loc>
+				<priority>0.7</priority>
+				<lastmod>2025-05-19T10:26:44.027Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/yandeks.metrika</loc>
+				<priority>0.7</priority>
+				<lastmod>2025-12-17T10:58:23.111Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/custom-api</loc>
+				<priority>0.7</priority>
+				<lastmod>2025-07-08T09:52:31.135Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/python</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-17T06:25:06.288Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/envycrm</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-08-03T05:08:48.922Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/envycrm/podklyuchenie-envycrm</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-08-03T05:08:48.922Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/robokassa</loc>
+				<priority>0.7</priority>
+				<lastmod>2025-12-20T07:29:59.278Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/robokassa/podklyuchenie-robokassa</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/robokassa/funkcii-dlya-raboty-s-robokassa</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-10T08:04:05.352Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/robokassa/bystryi-gaid-dlya-podklyucheniya-i-proverki-robokassa</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/domklik</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-02-25T07:48:43.319Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/domklik-chernovik</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-09T11:30:50.094Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/1s-crm</loc>
+				<priority>0.7</priority>
+				<lastmod>2025-12-18T14:00:18.018Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/vebkhuki</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-08-21T11:09:16.757Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/vebkhuki/vebkhuk-po-pravilam-nextbot</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/vebkhuki/nuzhna-obrabotka-cherez-adapter</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/integrations/moi-sklad</loc>
+				<priority>0.7</priority>
+				<lastmod>2025-12-18T14:00:18.018Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/analitika</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-03-19T12:21:20.451Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/oblako</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-06-19T09:27:26.875Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/referalnaya-programma</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-07-07T08:58:28.536Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/referalnaya-programma/kak-stat-uchastnikom-programmy</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-15T12:48:36.761Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/referalnaya-programma/kak-vyvodit-voznagrazhdeniya-po-referalnoi-programme</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-08T12:45:29.297Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/partnerskii-kabinet</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-07-15T13:27:05.768Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/partnerskii-kabinet/kak-podat-zayavku-na-uchastie-v-partnerskoi-programme</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-15T13:37:02.568Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/partnerskii-kabinet/kabinet-partnera</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-15T13:37:02.568Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/partnerskii-kabinet/kabinet-partnera/moi-akkaunt</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-15T13:37:02.568Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/partnerskii-kabinet/kabinet-partnera/materialy</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-15T13:37:02.568Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/partnerskii-kabinet/kabinet-partnera/klienty</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-15T13:37:02.568Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/partnerskii-kabinet/kabinet-partnera/klienty/kak-dobavit-novogo-klienta</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-07-15T13:37:02.568Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/partnerskii-kabinet/kabinet-partnera/klienty/kak-oplatit-podpisku-klienta</loc>
+				<priority>0.5</priority>
+				<lastmod>2026-07-15T13:37:02.568Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/functional/partnerskii-kabinet/kabinet-partnera/referaly</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-07-15T13:37:02.568Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/o-seilkite</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-07-08T12:51:01.665Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/o-seilkite/kak-ustroen-seilkit</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-08T12:45:29.297Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/o-seilkite/navigaciya-po-seilkitu</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-08-05T13:36:54.595Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/osnovy-prodazh</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-07-08T12:14:32.438Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/osnovy-prodazh/chto-takoe-prodazha</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-08T12:14:32.438Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/osnovy-prodazh/klientu-nuzhno-prodat-pyat-veshei</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-08T12:14:32.438Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/osnovy-prodazh/portret-idealnogo-klienta</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-20T07:15:39.928Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/osnovy-prodazh/iz-kakikh-etapov-sostoit-prodazha</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-08T12:14:32.438Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/osnovy-prodazh/klyuchevoi-etap-voronki</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-08T12:14:32.438Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/osnovy-prodazh/prodavat-samomu-iskat-prodazhnika-ili-idti-v-agentstvo</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-20T07:15:39.928Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/gde-brat-klientov</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-08-05T13:36:54.595Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/gde-brat-klientov/tochechnye-rassylki-v-socsetyah</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-20T07:15:39.928Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/gde-brat-klientov/poseshchenie-offlayn-tochek</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-08-05T13:36:54.595Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/gde-brat-klientov/partnerstvo-so-smezhnymi-specialistami</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-08-05T13:36:54.595Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/gde-brat-klientov/kak-vesti-telegram-kanal-integratoru</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-08-05T13:36:54.595Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/gde-brat-klientov/kak-vesti-telegram-kanal-integratoru/s-chego-nachat</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-08-05T13:36:54.595Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/gde-brat-klientov/kak-vesti-telegram-kanal-integratoru/o-chem-pisat-v-telegram-kanale</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-08-05T13:36:54.595Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/gde-brat-klientov/kak-vesti-telegram-kanal-integratoru/kak-nabrat-pervykh-podpischikov</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-08-05T13:36:54.595Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/sales/gde-brat-klientov/kak-vesti-telegram-kanal-integratoru/obshchie-rekomendacii</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-08-05T13:36:54.595Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2026</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-10-05T07:33:53.004Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2026/30-sentyabrya-2026</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-05T07:33:53.004Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2026/9-sentyabrya-2026</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-05T07:33:53.004Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2026/24-avgusta-2026</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-08-24T12:04:50.350Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2026/30-iyulya-2026</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-08-03T03:54:21.755Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2026/1-iyulya-2026</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-01T08:02:24.415Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2026/12-maya-2026</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-16T16:45:34.572Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2026/1-maya-2026</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2026/22-marta-2026</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2026/3-marta-2026</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2026/24-fevralya-2026</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2026/27-yanvarya-2026</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2026/14-yanvarya-2026</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2026/9-yanvarya-2026</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2025</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2025/25-dekabrya-2025</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2025/8-dekabrya-2025</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2025/17-noyabrya-2025</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2025/13-oktyabrya-2025</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2025/30-sentyabrya-2025</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2025/17-sentyabrya-2025</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2025/2-sentyabrya-2025</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2025/26-avgusta-2025</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2025/8-avgusta-2025</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2025/29-iyulya-2025</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/updates/2025/28-iyulya-2025</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-06-12T08:37:16.261Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/price/cenoobrazovanie</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-08-03T05:08:48.922Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/price/cenoobrazovanie/raskhody-na-llm</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-10-05T07:33:53.004Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/price/cenoobrazovanie/malyi-biznes</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-08-03T05:08:48.922Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/price/tariffs</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-10-16T06:26:36.695Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/advices/advanced-techniques</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-04-23T08:38:30.079Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/advices/advanced-techniques/multiagentnost</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-09T12:33:30.745Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/advices/advanced-techniques/doobuchenie-agenta-fine-tune</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-23T09:00:47.406Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/advices/advanced-techniques/otpravka-e-mail-cherez-python</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-23T09:59:49.641Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/advices/advanced-techniques/komanda-restart</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-07-03T09:12:01.916Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-03-23T11:51:01.801Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/llm</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/llm/openai</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/llm/anthropic</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/llm/openrouter</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/crm</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/crm/bitrix24</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/crm/amocrm</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/crm/kommo</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/crm/envycrm</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/channels</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T13:22:41.873Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/channels/telegram</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-06-19T06:47:39.865Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/channels/instagram</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-09-22T08:03:46.716Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/channels/whatsapp</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/channels/whatsapp-business</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/channels/vk</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/channels/avito</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/channels/avito-pro</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/channels/jivo</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/channels/salebot</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/channels/widget-iframe</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/channels/custom-messenger</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/channels/max</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/channels/max-bot</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T13:22:41.873Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/channels/wazzup</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/tools</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/tools/python</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/tools/dynamic-fragments</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T12:31:34.577Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/errors-description/tools/general</loc>
+				<priority>0.59</priority>
+				<lastmod>2026-04-14T13:53:21.762Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/faq</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-10-26T07:18:27.396Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/faq-po-personalnym-dannym</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-08-10T13:32:24.725Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/personalnye-dannye-v-nextbot</loc>
+				<priority>0.84</priority>
+				<lastmod>2026-09-30T09:00:30.096Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/personalnye-dannye-v-nextbot/rossiya</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-30T09:00:30.096Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/personalnye-dannye-v-nextbot/kazahstan</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-30T09:00:30.096Z</lastmod>
+</url>
+
+			<url>
+				<loc>https://doc.nextbot.ru/questions-answers/personalnye-dannye-v-nextbot/kak-proverit-trebovaniya-k-personalnym-dannym</loc>
+				<priority>0.7</priority>
+				<lastmod>2026-09-30T09:00:30.096Z</lastmod>
+</url>
+
+
+</urlset>

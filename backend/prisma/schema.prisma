@@ -1,0 +1,208 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  OPERATOR
+}
+
+enum ProviderType {
+  MOCK
+  BAILEYS
+  WABA
+}
+
+enum ConnectionStatus {
+  DISCONNECTED
+  QR_READY
+  CONNECTED
+  BLOCKED
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum SenderType {
+  CLIENT
+  AGENT
+  OPERATOR
+}
+
+enum JobStatus {
+  PENDING
+  QUEUED
+  SENT
+  CANCELLED
+  FAILED
+}
+
+enum MessageStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Organization {
+  id                   String                 @id @default(uuid()) @db.Uuid
+  name                 String
+  slug                 String                 @unique
+  maxConcurrentLlmJobs Int                    @default(5)
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+
+  members              OrganizationMember[]
+  agents               Agent[]
+  whatsappConnections  WhatsAppConnection[]
+  dialogs              Dialog[]
+  deduplications       InboundDeduplication[]
+
+  @@map("organizations")
+}
+
+model User {
+  id           String               @id @default(uuid()) @db.Uuid
+  email        String               @unique
+  passwordHash String
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  memberships  OrganizationMember[]
+
+  @@map("users")
+}
+
+model OrganizationMember {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  userId         String       @db.Uuid
+  role           Role         @default(OPERATOR)
+  createdAt      DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@map("organization_members")
+}
+
+model Agent {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  name           String
+  isActive       Boolean      @default(true)
+  systemPrompt   String       @db.Text
+  model          String       @default("gpt-4o-mini")
+  temperature    Float        @default(0.5)
+  bufferSeconds  Int?         @default(0)
+  
+  // JSON configs for message splitting and pause behavior
+  splittingConfig Json?       @default("{\"enabled\": false, \"delimiter\": \"double_newline\", \"fixedDelaySeconds\": 2}")
+  pauseConfig     Json?       @default("{\"userIntervention\": false, \"autoResumeHours\": 0}")
+  
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  dialogs        Dialog[]
+  connections    WhatsAppConnection[]
+
+  @@map("agents")
+}
+
+model WhatsAppConnection {
+  id                   String           @id @default(uuid()) @db.Uuid
+  organizationId       String           @db.Uuid
+  agentId              String           @db.Uuid
+  providerType         ProviderType     @default(MOCK)
+  phoneNumber          String?
+  status               ConnectionStatus @default(DISCONNECTED)
+  encryptedCredentials String?          @db.Text
+  connectedAt          DateTime?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  organization         Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agent                Agent            @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@map("whatsapp_connections")
+}
+
+model Dialog {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  agentId        String       @db.Uuid
+  channel        String       @default("WHATSAPP")
+  externalChatId String
+  clientName     String?
+  clientPhone    String
+  isPaused       Boolean      @default(false)
+  pausedAt       DateTime?
+  pauseReason    String?
+  lastOperatorMessageAt DateTime?
+  lastError      String?      @db.Text
+  lastErrorAt    DateTime?
+  lastMessageAt  DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agent          Agent        @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  messages       Message[]
+  outboundJobs   OutboundJob[]
+
+  @@unique([organizationId, agentId, externalChatId])
+  @@unique([agentId, clientPhone])
+  @@map("dialogs")
+}
+
+model Message {
+  id          String           @id @default(uuid()) @db.Uuid
+  dialogId    String           @db.Uuid
+  direction   MessageDirection
+  senderType  SenderType
+  content     String           @db.Text
+  tokensUsed  Int              @default(0)
+  status      MessageStatus    @default(SENT)
+  createdAt   DateTime         @default(now())
+
+  dialog      Dialog           @relation(fields: [dialogId], references: [id], onDelete: Cascade)
+
+  @@map("messages")
+}
+
+model InboundDeduplication {
+  id                String       @id @default(uuid()) @db.Uuid
+  organizationId    String       @db.Uuid
+  channelType       String       @db.VarChar(32)
+  externalMessageId String       @db.VarChar(128)
+  status            String       @default("PROCESSING")
+  receivedAt        DateTime     @default(now())
+
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, channelType, externalMessageId])
+  @@map("inbound_deduplications")
+}
+
+model OutboundJob {
+  id           String    @id @default(uuid()) @db.Uuid
+  dialogId     String    @db.Uuid
+  jobId        String    @unique
+  status       JobStatus @default(PENDING)
+  content      String    @db.Text
+  scheduledFor DateTime
+  createdAt    DateTime  @default(now())
+
+  dialog       Dialog    @relation(fields: [dialogId], references: [id], onDelete: Cascade)
+
+  @@map("outbound_jobs")
+}

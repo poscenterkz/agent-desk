@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Вход в кабинет</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F5F6F8;color:#14171C;font-family:'Manrope',system-ui,sans-serif}
+a{color:#0B6E55}a:hover{color:#08513F}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:13px;font-weight:600;color:#3A414C}
+.inp{font:inherit;font-size:14px;padding:10px 12px;border:1px solid #CDD2D9;border-radius:8px;background:#fff;color:#14171C;min-height:44px;box-sizing:border-box;width:100%}
+.inp:focus{outline:2px solid #0B6E55;outline-offset:1px;border-color:#0B6E55}
+.btn{font:inherit;font-weight:700;font-size:14px;border-radius:8px;padding:0 16px;min-height:44px;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.btn-primary{background:#0B6E55;color:#fff}.btn-primary:hover{background:#08513F;color:#fff}
+.seg{font:inherit;font-weight:700;font-size:14px;flex:1 1 0;min-height:40px;border:0;border-radius:6px;cursor:pointer;background:transparent;color:#5B6370}
+.seg[aria-pressed="true"]{background:#fff;color:#14171C;box-shadow:0 1px 2px rgba(20,23,28,.12)}
+</style>
+</helmet>
+<main style="min-height: 900px; display: flex; flex-wrap: wrap">
+  <section style="flex: 1 1 420px; background: #14171C; color: #F5F6F8; padding: 56px 64px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 48px">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <div aria-hidden="true" style="width: 36px; height: 36px; border-radius: 9px; background: #0B6E55; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px">AD</div>
+      <span style="font-weight: 800; font-size: 18px">Agent Desk</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 28px; max-width: 520px">
+      <h1 style="margin: 0; font-size: 40px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em">ИИ-агенты для WhatsApp, которые отвечают как люди</h1>
+      <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 18px; font-size: 15px; line-height: 1.5; color: #C9CED6">
+        <li style="display: flex; gap: 12px"><span aria-hidden="true" style="flex: none; width: 8px; height: 8px; margin-top: 8px; border-radius: 50%; background: #3FB58F"></span><span><strong style="color: #fff">Буфер сообщений</strong> склеивает «дробный ввод» клиента в один запрос к модели.</span></li>
+        <li style="display: flex; gap: 12px"><span aria-hidden="true" style="flex: none; width: 8px; height: 8px; margin-top: 8px; border-radius: 50%; background: #3FB58F"></span><span><strong style="color: #fff">Деление ответа</strong> отправляет длинный ответ несколькими сообщениями с паузами.</span></li>
+        <li style="display: flex; gap: 12px"><span aria-hidden="true" style="flex: none; width: 8px; height: 8px; margin-top: 8px; border-radius: 50%; background: #3FB58F"></span><span><strong style="color: #fff">Оператор в любой момент</strong> перехватывает диалог, и ИИ встаёт на паузу.</span></li>
+      </ul>
+    </div>
+    <p style="margin: 0; font-size: 13px; color: #8A929E">MVP · локальная сборка</p>
+  </section>
+
+  <section style="flex: 1 1 420px; display: flex; align-items: center; justify-content: center; padding: 48px 24px; box-sizing: border-box">
+    <form style="width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 20px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h2 style="margin: 0; font-size: 26px; font-weight: 800">{{heading}}</h2>
+        <p style="margin: 0; font-size: 14px; color: #5B6370">{{subheading}}</p>
+      </div>
+      <div style="display: flex; gap: 4px; padding: 4px; background: #E9ECF0; border-radius: 8px">
+        <button type="button" class="seg" aria-pressed="{{loginPressed}}" onClick="{{setLogin}}">Вход</button>
+        <button type="button" class="seg" aria-pressed="{{registerPressed}}" onClick="{{setRegister}}">Регистрация</button>
+      </div>
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" class="inp" type="email" placeholder="you@company.ru">
+      </div>
+      <div class="field">
+        <label for="password">Пароль</label>
+        <input id="password" class="inp" type="password" placeholder="Минимум 8 символов">
+      </div>
+      <sc-if value="{{isRegister}}" hint-placeholder-val="{{false}}">
+        <div class="field">
+          <label for="org">Название организации</label>
+          <input id="org" class="inp" type="text" placeholder="ООО «Ромашка»">
+          <span style="font-size: 12px; color: #5B6370">Вы станете владельцем организации. Коллег можно пригласить позже.</span>
+        </div>
+      </sc-if>
+      <div role="alert" style="display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 8px; background: #FDECEA; color: #8F1C13; font-size: 13px; line-height: 1.4">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg>
+        <span>Неверный email или пароль (пример состояния ошибки)</span>
+      </div>
+      <a href="Agents.dc.html" class="btn btn-primary" style="width: 100%">{{cta}}</a>
+      <p style="margin: 0; font-size: 13px; color: #5B6370; text-align: center">Сессия: токен на 15 минут, обновление на 30 дней</p>
+    </form>
+  </section>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'login' };
+  }
+  renderVals() {
+    const isRegister = this.state.mode === 'register';
+    return {
+      isRegister: isRegister,
+      loginPressed: isRegister ? 'false' : 'true',
+      registerPressed: isRegister ? 'true' : 'false',
+      heading: isRegister ? 'Создать аккаунт' : 'Вход в кабинет',
+      subheading: isRegister ? 'Организация создаётся автоматически' : 'Рады видеть снова',
+      cta: isRegister ? 'Зарегистрироваться' : 'Войти',
+      setLogin: () => this.setState({ mode: 'login' }),
+      setRegister: () => this.setState({ mode: 'register' })
+    };
+  }
+}
+</script>
+</body>
+</html>

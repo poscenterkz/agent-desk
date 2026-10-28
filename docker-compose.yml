@@ -1,0 +1,80 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: nextbot_mvp_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nextbot_mvp}
+      POSTGRES_USER: ${POSTGRES_USER:-nextbot_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nextbot_secret_password_2026}
+    ports:
+      - "${POSTGRES_PORT:-25432}:5432"
+    volumes:
+      - nextbot_mvp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nextbot_admin} -d ${POSTGRES_DB:-nextbot_mvp}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: nextbot_mvp_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-nextbot_redis_pass_2026}
+    ports:
+      - "${REDIS_PORT:-26379}:6379"
+    volumes:
+      - nextbot_mvp_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-nextbot_redis_pass_2026}", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: nextbot_mvp_backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PORT: ${PORT:-4000}
+      NODE_ENV: ${NODE_ENV:-production}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-nextbot_admin}:${POSTGRES_PASSWORD:-nextbot_secret_password_2026}@postgres:5432/${POSTGRES_DB:-nextbot_mvp}?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-nextbot_redis_pass_2026}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      APP_ENCRYPTION_KEY_HEX: ${APP_ENCRYPTION_KEY_HEX}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      WHATSAPP_PROVIDER: ${WHATSAPP_PROVIDER:-mock}
+    ports:
+      - "${PORT:-4000}:4000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+    container_name: nextbot_mvp_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+    ports:
+      - "${FRONTEND_PORT:-3002}:3000"
+
+volumes:
+  nextbot_mvp_pgdata:
+  nextbot_mvp_redisdata:

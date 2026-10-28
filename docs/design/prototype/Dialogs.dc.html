@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Диалоги</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F5F6F8;color:#14171C;font-family:'Manrope',system-ui,sans-serif}
+a{color:#0B6E55}a:hover{color:#08513F}
+.nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:#3A414C;text-decoration:none;font-weight:600;font-size:14px;min-height:44px;box-sizing:border-box}
+.nav a:hover{background:#EEF0F3;color:#14171C}
+.nav a[aria-current="page"]{background:#E6F2EE;color:#0B6E55}
+.inp{font:inherit;font-size:14px;padding:10px 12px;border:1px solid #CDD2D9;border-radius:8px;background:#fff;color:#14171C;min-height:44px;box-sizing:border-box;width:100%}
+.inp:focus{outline:2px solid #0B6E55;outline-offset:1px;border-color:#0B6E55}
+.btn{font:inherit;font-weight:700;font-size:14px;border-radius:8px;padding:0 16px;min-height:44px;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.btn-primary{background:#0B6E55;color:#fff}.btn-primary:hover{background:#08513F;color:#fff}
+.btn-ghost{background:#fff;color:#14171C;border-color:#CDD2D9}.btn-ghost:hover{background:#EEF0F3;color:#14171C}
+.btn-warn{background:#FCF1E1;color:#6B3A04;border-color:#F0D2A3}.btn-warn:hover{background:#F8E4C4}
+.pill{font:inherit;font-size:13px;font-weight:700;padding:0 12px;min-height:36px;border-radius:999px;border:1px solid #CDD2D9;background:#fff;color:#3A414C;cursor:pointer}
+.pill[aria-pressed="true"]{background:#14171C;border-color:#14171C;color:#fff}
+.row{font:inherit;text-align:left;width:100%;border:0;border-bottom:1px solid #EEF0F3;background:#fff;padding:14px 16px;display:flex;flex-direction:column;gap:4px;cursor:pointer;color:#14171C}
+.row:hover{background:#F5F6F8}
+.row[aria-current="true"]{background:#E6F2EE}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; flex-wrap: wrap">
+  <aside style="flex: 1 1 220px; background: #FFFFFF; border-right: 1px solid #E3E6EB; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px">
+      <div aria-hidden="true" style="width: 32px; height: 32px; border-radius: 8px; background: #0B6E55; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px">AD</div>
+      <div style="display: flex; flex-direction: column"><span style="font-weight: 800; font-size: 15px">Agent Desk</span><span style="font-size: 12px; color: #5B6370">ООО «Ромашка»</span></div>
+    </div>
+    <nav class="nav" aria-label="Разделы" style="display: flex; flex-direction: column; gap: 2px">
+      <a href="Agents.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"></rect><path d="M12 4v4M9 14h.01M15 14h.01"></path></svg>Агенты</a>
+      <a href="Dialogs.dc.html" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>Диалоги<span style="margin-left: auto; font-size: 12px; font-weight: 700; background: #FCF1E1; color: #8A4B05; border-radius: 10px; padding: 2px 8px">{{pausedCount}}</span></a>
+      <a href="Simulator.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"></path></svg>Симулятор</a>
+    </nav>
+    <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 8px 0; border-top: 1px solid #E3E6EB">
+      <span style="font-size: 13px; font-weight: 600">owner@romashka.ru</span>
+      <span style="font-size: 12px; color: #5B6370">Роль: Владелец</span>
+      <a href="Main.dc.html" style="font-size: 13px; font-weight: 600">Выйти</a>
+    </div>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-wrap: wrap; align-items: stretch">
+    <section aria-label="Список диалогов" style="flex: 1 1 300px; min-width: 0; background: #fff; border-right: 1px solid #E3E6EB; display: flex; flex-direction: column">
+      <div style="padding: 20px 16px 12px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid #E3E6EB">
+        <h1 style="margin: 0; font-size: 22px; font-weight: 800">Диалоги</h1>
+        <label for="dq" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Поиск по номеру или имени</label>
+        <input id="dq" class="inp" type="search" placeholder="Номер или имя клиента">
+        <div style="display: flex; gap: 6px; flex-wrap: wrap">
+          <button type="button" class="pill" aria-pressed="{{fAll}}" onClick="{{showAll}}">Все</button>
+          <button type="button" class="pill" aria-pressed="{{fPaused}}" onClick="{{showPaused}}">На паузе</button>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; overflow-y: auto">
+        <sc-for list="{{rows}}" as="d" hint-placeholder-count="5">
+          <button type="button" class="row" aria-current="{{d.current}}" onClick="{{d.pick}}">
+            <span style="display: flex; justify-content: space-between; gap: 8px; width: 100%">
+              <span style="font-weight: 700; font-size: 14px">{{d.name}}</span>
+              <span style="font-size: 12px; color: #5B6370">{{d.time}}</span>
+            </span>
+            <span class="mono" style="font-size: 12px; color: #5B6370">{{d.phone}} · {{d.agent}}</span>
+            <span style="display: flex; gap: 8px; align-items: center; width: 100%">
+              <span style="flex: 1 1 auto; min-width: 0; font-size: 13px; color: #3A414C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{d.last}}</span>
+              <sc-if value="{{d.paused}}" hint-placeholder-val="{{false}}">
+                <span style="flex: none; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #FCF1E1; color: #8A4B05">Пауза</span>
+              </sc-if>
+            </span>
+          </button>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-label="Переписка" style="flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; background: #F5F6F8">
+      <header style="padding: 16px 24px; background: #fff; border-bottom: 1px solid #E3E6EB; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 800">{{sel.name}}</h2>
+          <span class="mono" style="font-size: 12px; color: #5B6370">{{sel.phone}} · WhatsApp · {{sel.agent}}</span>
+        </div>
+        <sc-if value="{{sel.paused}}" hint-placeholder-val="{{false}}">
+          <button type="button" class="btn btn-primary" onClick="{{togglePause}}">Вернуть ИИ</button>
+        </sc-if>
+        <sc-if value="{{selActive}}" hint-placeholder-val="{{true}}">
+          <button type="button" class="btn btn-warn" onClick="{{togglePause}}">Поставить ИИ на паузу</button>
+        </sc-if>
+      </header>
+      <sc-if value="{{sel.paused}}" hint-placeholder-val="{{false}}">
+        <div role="status" style="margin: 12px 24px 0; padding: 10px 14px; border-radius: 8px; background: #FCF1E1; color: #6B3A04; font-size: 13px; display: flex; gap: 8px; align-items: center">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 5v14M15 5v14"></path></svg>
+          <span>ИИ на паузе: вмешательство оператора. Входящие сохраняются, агент не отвечает. Авто-снятие через 2 ч.</span>
+        </div>
+      </sc-if>
+      <div style="flex: 1 1 auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto">
+        <sc-for list="{{msgs}}" as="m" hint-placeholder-count="6">
+          <sc-if value="{{m.isEvent}}" hint-placeholder-val="{{false}}">
+            <div style="align-self: center; font-size: 12px; color: #5B6370; background: #E9ECF0; border-radius: 999px; padding: 4px 12px">{{m.text}}</div>
+          </sc-if>
+          <sc-if value="{{m.isMsg}}" hint-placeholder-val="{{true}}">
+            <div style="{{m.wrapStyle}}">
+              <span style="font-size: 11px; font-weight: 700; color: #5B6370">{{m.who}} · {{m.time}}</span>
+              <div style="{{m.bubbleStyle}}">{{m.text}}</div>
+            </div>
+          </sc-if>
+        </sc-for>
+      </div>
+      <form style="padding: 16px 24px 20px; background: #fff; border-top: 1px solid #E3E6EB; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; gap: 8px; align-items: flex-end">
+          <label for="reply" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Ответ оператора</label>
+          <textarea id="reply" class="inp" rows="2" placeholder="Ответить клиенту от имени оператора"></textarea>
+          <button type="button" class="btn btn-primary" aria-label="Отправить"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"></path></svg></button>
+        </div>
+        <span style="font-size: 12px; color: #5B6370">Ваше сообщение поставит ИИ на паузу и отменит его запланированные ответы</span>
+      </form>
+    </section>
+
+    <aside aria-label="Карточка диалога" style="flex: 1 1 240px; min-width: 0; background: #fff; border-left: 1px solid #E3E6EB; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 800">О диалоге</h2>
+      <dl style="margin: 0; display: flex; flex-direction: column; gap: 14px; font-size: 13px">
+        <div style="display: flex; flex-direction: column; gap: 2px"><dt style="color: #5B6370">Статус</dt><dd style="margin: 0; font-weight: 700">{{sel.statusText}}</dd></div>
+        <div style="display: flex; flex-direction: column; gap: 2px"><dt style="color: #5B6370">Агент</dt><dd style="margin: 0; font-weight: 700"><a href="AgentEdit.dc.html">{{sel.agent}}</a></dd></div>
+        <div style="display: flex; flex-direction: column; gap: 2px"><dt style="color: #5B6370">Канал</dt><dd style="margin: 0; font-weight: 700">WhatsApp</dd></div>
+        <div style="display: flex; flex-direction: column; gap: 2px"><dt style="color: #5B6370">Создан</dt><dd style="margin: 0; font-weight: 700">27 окт, 18:02</dd></div>
+        <div style="display: flex; flex-direction: column; gap: 2px"><dt style="color: #5B6370">Сообщений</dt><dd style="margin: 0; font-weight: 700">{{msgCount}}</dd></div>
+      </dl>
+      <div style="padding: 12px; border-radius: 8px; background: #F5F6F8; font-size: 12px; color: #3A414C; line-height: 1.5">
+        <strong style="display: block; margin-bottom: 4px; color: #14171C">Метки авторов</strong>
+        Клиент — слева. ИИ — зелёный. Оператор — тёмный.
+      </div>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: 'd1', filter: 'all', paused: { d1: false, d2: true, d3: true, d4: false } };
+  }
+  renderVals() {
+    const s = this.state;
+    const base = [
+      { id: 'd1', name: 'Анна', phone: '+7 916 555-12-34', agent: 'Квалификатор лидов', time: '14:32', last: 'Отлично, бюджет до 50 тысяч' },
+      { id: 'd2', name: 'Игорь Петров', phone: '+7 903 111-22-33', agent: 'Квалификатор лидов', time: '13:05', last: 'Оператор: Перезвоню вам через 10 минут' },
+      { id: 'd3', name: 'WhatsApp User', phone: '+7 925 777-00-01', agent: 'Квалификатор лидов', time: 'вчера', last: 'А можно подешевле?' },
+      { id: 'd4', name: 'Мария', phone: '+7 999 420-10-10', agent: 'Квалификатор лидов', time: 'вчера', last: 'Спасибо, всё понятно' }
+    ];
+    const all = base.map((d) => ({
+      ...d,
+      paused: !!s.paused[d.id],
+      current: d.id === s.sel ? 'true' : 'false',
+      pick: () => this.setState({ sel: d.id })
+    }));
+    const rows = s.filter === 'paused' ? all.filter((d) => d.paused) : all;
+    const selRow = all.find((d) => d.id === s.sel) || all[0];
+    const sel = { ...selRow, statusText: selRow.paused ? 'На паузе (оператор)' : 'ИИ отвечает' };
+
+    const styles = {
+      CLIENT: { wrap: 'align-self: flex-start; max-width: 70%; display: flex; flex-direction: column; gap: 4px', bubble: 'background: #fff; border: 1px solid #E3E6EB; border-radius: 12px 12px 12px 4px; padding: 10px 14px; font-size: 14px; line-height: 1.5; white-space: pre-line' },
+      AGENT: { wrap: 'align-self: flex-end; max-width: 70%; display: flex; flex-direction: column; gap: 4px; align-items: flex-end', bubble: 'background: #E6F2EE; color: #0A3D30; border-radius: 12px 12px 4px 12px; padding: 10px 14px; font-size: 14px; line-height: 1.5; white-space: pre-line' },
+      OPERATOR: { wrap: 'align-self: flex-end; max-width: 70%; display: flex; flex-direction: column; gap: 4px; align-items: flex-end', bubble: 'background: #14171C; color: #F5F6F8; border-radius: 12px 12px 4px 12px; padding: 10px 14px; font-size: 14px; line-height: 1.5; white-space: pre-line' }
+    };
+    const who = { CLIENT: 'Клиент', AGENT: 'ИИ', OPERATOR: 'Оператор' };
+    const raw = [
+      { t: 'CLIENT', time: '14:28', text: 'Здравствуйте\nхочу заказать сайт\nдля кофейни' },
+      { t: 'AGENT', time: '14:28', text: 'Здравствуйте, Анна! Расскажите, какой сайт нужен: одна страница с меню или с онлайн-заказом?' },
+      { t: 'AGENT', time: '14:28', text: 'И к какому сроку хотите запуститься?' },
+      { t: 'CLIENT', time: '14:31', text: 'С онлайн-заказом, к декабрю' },
+      { t: 'AGENT', time: '14:31', text: 'Понял. Какой бюджет закладываете?' },
+      { t: 'CLIENT', time: '14:32', text: 'Отлично, бюджет до 50 тысяч' }
+    ];
+    if (sel.paused) {
+      raw.push({ event: true, text: 'Оператор вмешался · ИИ поставлен на паузу · 14:33' });
+      raw.push({ t: 'OPERATOR', time: '14:33', text: 'Анна, это Сергей, менеджер. Подготовлю предложение и пришлю сегодня.' });
+    }
+    const msgs = raw.map((m) => m.event
+      ? { isEvent: true, isMsg: false, text: m.text }
+      : { isEvent: false, isMsg: true, who: who[m.t], time: m.time, text: m.text, wrapStyle: styles[m.t].wrap, bubbleStyle: styles[m.t].bubble });
+
+    return {
+      rows: rows,
+      sel: sel,
+      selActive: !sel.paused,
+      msgs: msgs,
+      msgCount: msgs.filter((m) => m.isMsg).length,
+      pausedCount: all.filter((d) => d.paused).length,
+      fAll: s.filter === 'all' ? 'true' : 'false',
+      fPaused: s.filter === 'paused' ? 'true' : 'false',
+      showAll: () => this.setState({ filter: 'all' }),
+      showPaused: () => this.setState({ filter: 'paused' }),
+      togglePause: () => this.setState({ paused: { ...s.paused, [s.sel]: !s.paused[s.sel] } })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,501 @@
+openapi: 3.0.3
+info:
+  title: NextBot Independent MVP Platform API
+  version: 1.0.0
+  description: Полная спецификация REST API для платформы интеграции WhatsApp с ИИ-агентами.
+servers:
+  - url: http://localhost:4000
+    description: Локальный сервер разработки
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    RegisterDto:
+      type: object
+      required:
+        - email
+        - password
+        - organizationName
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        organizationName:
+          type: string
+          minLength: 2
+
+    LoginDto:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    AuthResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            email:
+              type: string
+            organizationId:
+              type: string
+              format: uuid
+            organizationRole:
+              type: string
+              enum: [OWNER, ADMIN, OPERATOR]
+
+    AgentDto:
+      type: object
+      required:
+        - name
+        - systemPrompt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        isActive:
+          type: boolean
+          default: true
+        systemPrompt:
+          type: string
+        model:
+          type: string
+          default: "gpt-4o-mini"
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.5
+        bufferSeconds:
+          type: integer
+          minimum: 0
+          maximum: 60
+          default: 5
+        messageSplitting:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+              default: false
+            delimiter:
+              type: string
+              default: "double_newline"
+            fixedDelaySeconds:
+              type: integer
+              default: 2
+        pauseSettings:
+          type: object
+          properties:
+            userIntervention:
+              type: boolean
+              default: true
+            autoResumeHours:
+              type: integer
+              default: 2
+
+    CreateAgentDto:
+      type: object
+      required:
+        - name
+        - systemPrompt
+      properties:
+        name:
+          type: string
+        systemPrompt:
+          type: string
+        model:
+          type: string
+        temperature:
+          type: number
+        bufferSeconds:
+          type: integer
+        messageSplitting:
+          type: object
+        pauseSettings:
+          type: object
+
+    WhatsAppStatusDto:
+      type: object
+      properties:
+        connectionId:
+          type: string
+          format: uuid
+        providerType:
+          type: string
+          enum: [MOCK, BAILEYS, WABA]
+        status:
+          type: string
+          enum: [DISCONNECTED, QR_READY, CONNECTED, BLOCKED]
+        phoneNumber:
+          type: string
+          nullable: true
+        qrCodeBase64:
+          type: string
+          nullable: true
+
+    DialogDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        externalChatId:
+          type: string
+        clientName:
+          type: string
+          nullable: true
+        clientPhone:
+          type: string
+        isPaused:
+          type: boolean
+        pauseReason:
+          type: string
+          nullable: true
+        lastMessageAt:
+          type: string
+          format: date-time
+
+    MessageDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        dialogId:
+          type: string
+          format: uuid
+        direction:
+          type: string
+          enum: [INBOUND, OUTBOUND]
+        senderType:
+          type: string
+          enum: [CLIENT, AGENT, OPERATOR]
+        content:
+          type: string
+        tokensUsed:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    SendOperatorMessageDto:
+      type: object
+      required:
+        - text
+      properties:
+        text:
+          type: string
+
+    PauseDialogDto:
+      type: object
+      required:
+        - isPaused
+      properties:
+        isPaused:
+          type: boolean
+
+    MockInboundMessageDto:
+      type: object
+      required:
+        - agentId
+        - senderPhone
+        - text
+      properties:
+        agentId:
+          type: string
+          format: uuid
+        senderPhone:
+          type: string
+        senderName:
+          type: string
+        text:
+          type: string
+        messageId:
+          type: string
+
+security:
+  - bearerAuth: []
+
+paths:
+  /api/auth/register:
+    post:
+      summary: Регистрация нового пользователя и создание организации
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDto'
+      responses:
+        '201':
+          description: Успешная регистрация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+
+  /api/auth/login:
+    post:
+      summary: Авторизация пользователя
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginDto'
+      responses:
+        '200':
+          description: Успешный вход
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+
+  /api/auth/me:
+    get:
+      summary: Профиль текущего авторизованного пользователя
+      responses:
+        '200':
+          description: Данные пользователя
+
+  /api/agents:
+    get:
+      summary: Список агентов текущей организации
+      responses:
+        '200':
+          description: Список агентов
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AgentDto'
+    post:
+      summary: Создание нового агента
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAgentDto'
+      responses:
+        '201':
+          description: Агент создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentDto'
+
+  /api/agents/{id}:
+    get:
+      summary: Получение данных агента по ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Данные агента
+    patch:
+      summary: Обновление параметров агента
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAgentDto'
+      responses:
+        '200':
+          description: Агент обновлен
+    delete:
+      summary: Удаление агента
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Агент удален
+
+  /api/agents/{id}/whatsapp/connect:
+    post:
+      summary: Инициализация подключения WhatsApp сессии (QR-код)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Статус подключения с QR-кодом
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppStatusDto'
+
+  /api/agents/{id}/whatsapp/status:
+    get:
+      summary: Проверка статуса WhatsApp сессии
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppStatusDto'
+
+  /api/agents/{id}/whatsapp/disconnect:
+    post:
+      summary: Отключение WhatsApp сессии
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Сессия разорвана
+
+  /api/dialogs:
+    get:
+      summary: Список диалогов текущей организации
+      parameters:
+        - name: agentId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: isPaused
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Список диалогов
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DialogDto'
+
+  /api/dialogs/{id}/messages:
+    get:
+      summary: История сообщений диалога
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Список сообщений
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MessageDto'
+
+  /api/dialogs/{id}/pause:
+    post:
+      summary: Постановка / снятие диалога с паузы
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PauseDialogDto'
+      responses:
+        '200':
+          description: Статус обновлен
+
+  /api/dialogs/{id}/send:
+    post:
+      summary: Ручная отправка сообщения оператором
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendOperatorMessageDto'
+      responses:
+        '200':
+          description: Сообщение отправлено, диалог поставлен на паузу
+
+  /api/mock/inbound-message:
+    post:
+      summary: Тестовый эндпоинт для эмуляции входящих сообщений WhatsApp без реального телефона
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MockInboundMessageDto'
+      responses:
+        '200':
+          description: Сообщение принято в конвейер буферизации

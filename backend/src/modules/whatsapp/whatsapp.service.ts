@@ -1,0 +1,172 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../prisma/prisma.service';
+import { IWhatsAppProvider } from './interfaces/whatsapp-provider.interface';
+import { MockWhatsAppProvider } from './providers/mock-whatsapp.provider';
+import { BaileysWhatsAppProvider } from './providers/baileys-whatsapp.provider';
+
+@Injectable()
+export class WhatsAppService {
+  private activeProvider: IWhatsAppProvider;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mockProvider: MockWhatsAppProvider,
+    private readonly baileysProvider: BaileysWhatsAppProvider,
+    private readonly configService: ConfigService,
+  ) {
+    const providerName = (this.configService.get<string>('WHATSAPP_PROVIDER') || 'mock').toLowerCase();
+    this.activeProvider = providerName === 'baileys' ? this.baileysProvider : this.mockProvider;
+  }
+
+  getProvider(): IWhatsAppProvider {
+    return this.activeProvider;
+  }
+
+  async getOrCreateConnection(organizationId: string, agentId: string) {
+    const agent = await this.prisma.agent.findFirst({
+      where: { id: agentId, organizationId },
+    });
+    if (!agent) {
+      throw new NotFoundException(`Agent with ID ${agentId} not found in this organization`);
+    }
+
+    let conn = await this.prisma.whatsAppConnection.findFirst({
+      where: { organizationId, agentId },
+    });
+
+    if (!conn) {
+      conn = await this.prisma.whatsAppConnection.create({
+        data: {
+          organizationId,
+          agentId,
+          providerType: (this.configService.get<string>('WHATSAPP_PROVIDER') || 'mock').toUpperCase() as any,
+          status: 'DISCONNECTED',
+        },
+      });
+    }
+
+    return conn;
+  }
+
+  async connect(organizationId: string, agentId: string) {
+    const conn = await this.getOrCreateConnection(organizationId, agentId);
+    await this.activeProvider.initialize(conn.id);
+    const qrResult = await this.activeProvider.getQrCode(conn.id);
+
+    await this.prisma.whatsAppConnection.update({
+      where: { id: conn.id },
+      data: { status: 'QR_READY' },
+    });
+
+    return {
+      connectionId: conn.id,
+      status: 'QR_READY',
+      qrCodeBase64: qrResult.qrBase64,
+    };
+  }
+
+  async getStatus(organizationId: string, agentId: string): Promise<{
+    connectionId?: string;
+    providerType?: string;
+    status: string;
+    phoneNumber?: string;
+    qrCodeBase64?: string;
+    connectedAt?: string;
+  }> {
+    const conn = await this.prisma.whatsAppConnection.findFirst({
+      where: { organizationId, agentId },
+    });
+    if (!conn) {
+      return { status: 'DISCONNECTED' };
+    }
+
+    let qrCodeBase64: string | undefined;
+    if (conn.status === 'QR_READY') {
+      const statusResult = await this.activeProvider.getStatus(conn.id);
+      if (statusResult.status === 'CONNECTED') {
+        const phone = statusResult.phoneNumber || conn.phoneNumber;
+        await this.prisma.whatsAppConnection.update({
+          where: { id: conn.id },
+          data: {
+            status: 'CONNECTED',
+            phoneNumber: phone,
+            connectedAt: new Date(),
+          },
+        });
+        conn.status = 'CONNECTED';
+        conn.phoneNumber = phone;
+      } else {
+        qrCodeBase64 = statusResult.qrBase64;
+      }
+    }
+
+    return {
+      connectionId: conn.id,
+      providerType: conn.providerType,
+      status: conn.status,
+      phoneNumber: conn.phoneNumber ?? undefined,
+      ...(conn.status === 'QR_READY' && qrCodeBase64 ? { qrCodeBase64 } : {}),
+      connectedAt: conn.connectedAt ? conn.connectedAt.toISOString() : undefined,
+    };
+  }
+
+  async disconnect(organizationId: string, agentId: string) {
+    const conn = await this.prisma.whatsAppConnection.findFirst({
+      where: { organizationId, agentId },
+    });
+    if (!conn) {
+      throw new NotFoundException('Connection not found');
+    }
+
+    await this.activeProvider.disconnect(conn.id);
+
+    await this.prisma.whatsAppConnection.update({
+      where: { id: conn.id },
+      data: {
+        status: 'DISCONNECTED',
+        phoneNumber: null,
+      },
+    });
+
+    return { ok: true, status: 'DISCONNECTED' };
+  }
+
+  async mockScan(organizationId: string, agentId: string) {
+    const providerName = (this.configService.get<string>('WHATSAPP_PROVIDER') || 'mock').toLowerCase();
+    if (providerName !== 'mock') {
+      throw new NotFoundException('mock-scan endpoint is only available when WHATSAPP_PROVIDER is mock');
+    }
+
+    const conn = await this.getOrCreateConnection(organizationId, agentId);
+    const phone = conn.phoneNumber || '+79991234567';
+
+    // Synchronously update mock provider in-memory state
+    this.mockProvider.simulateScan(conn.id, phone);
+
+    const updated = await this.prisma.whatsAppConnection.update({
+      where: { id: conn.id },
+      data: {
+        status: 'CONNECTED',
+        phoneNumber: phone,
+        connectedAt: new Date(),
+      },
+    });
+
+    return {
+      connectionId: updated.id,
+      status: updated.status,
+      phoneNumber: updated.phoneNumber,
+      connectedAt: updated.connectedAt,
+    };
+  }
+
+  async sendMessage(agentId: string, recipientPhone: string, text: string) {
+    const conn = await this.prisma.whatsAppConnection.findFirst({
+      where: { agentId },
+    });
+
+    const connId = conn?.id || 'mock-conn';
+    return this.activeProvider.sendTextMessage(connId, recipientPhone, text);
+  }
+}

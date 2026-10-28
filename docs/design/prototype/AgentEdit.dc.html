@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Настройка агента</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F5F6F8;color:#14171C;font-family:'Manrope',system-ui,sans-serif}
+a{color:#0B6E55}a:hover{color:#08513F}
+.nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:#3A414C;text-decoration:none;font-weight:600;font-size:14px;min-height:44px;box-sizing:border-box}
+.nav a:hover{background:#EEF0F3;color:#14171C}
+.nav a[aria-current="page"]{background:#E6F2EE;color:#0B6E55}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label,.lbl{font-size:13px;font-weight:600;color:#3A414C}
+.hint{font-size:12px;color:#5B6370;line-height:1.45}
+.inp{font:inherit;font-size:14px;padding:10px 12px;border:1px solid #CDD2D9;border-radius:8px;background:#fff;color:#14171C;min-height:44px;box-sizing:border-box;width:100%}
+.inp:focus{outline:2px solid #0B6E55;outline-offset:1px;border-color:#0B6E55}
+textarea.inp{line-height:1.55;resize:vertical}
+.btn{font:inherit;font-weight:700;font-size:14px;border-radius:8px;padding:0 16px;min-height:44px;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.btn-primary{background:#0B6E55;color:#fff}.btn-primary:hover{background:#08513F;color:#fff}
+.btn-ghost{background:#fff;color:#14171C;border-color:#CDD2D9}.btn-ghost:hover{background:#EEF0F3;color:#14171C}
+.btn-danger{background:#fff;color:#B42318;border-color:#F0C4BF}.btn-danger:hover{background:#FDECEA;color:#8F1C13}
+.card{background:#fff;border:1px solid #E3E6EB;border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:18px}
+.card h2{margin:0;font-size:17px;font-weight:800}
+.sw{flex:none;width:44px;height:26px;border-radius:13px;border:0;background:#B8BEC7;position:relative;cursor:pointer;padding:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-pressed="true"]{background:#0B6E55}
+.sw[aria-pressed="true"]::after{left:21px}
+.chip{font:inherit;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;padding:6px 10px;border-radius:6px;border:1px solid #CDD2D9;background:#F5F6F8;color:#14171C;cursor:pointer;min-height:32px}
+.chip:hover{background:#E6F2EE;border-color:#9BCBB9}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+input[type=range]{accent-color:#0B6E55;width:100%}
+</style>
+</helmet>
+<div style="min-height: 1760px; display: flex; flex-wrap: wrap">
+  <aside style="flex: 1 1 220px; background: #FFFFFF; border-right: 1px solid #E3E6EB; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px">
+      <div aria-hidden="true" style="width: 32px; height: 32px; border-radius: 8px; background: #0B6E55; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px">AD</div>
+      <div style="display: flex; flex-direction: column"><span style="font-weight: 800; font-size: 15px">Agent Desk</span><span style="font-size: 12px; color: #5B6370">ООО «Ромашка»</span></div>
+    </div>
+    <nav class="nav" aria-label="Разделы" style="display: flex; flex-direction: column; gap: 2px">
+      <a href="Agents.dc.html" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"></rect><path d="M12 4v4M9 14h.01M15 14h.01"></path></svg>Агенты</a>
+      <a href="Dialogs.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>Диалоги<span style="margin-left: auto; font-size: 12px; font-weight: 700; background: #FCF1E1; color: #8A4B05; border-radius: 10px; padding: 2px 8px">2</span></a>
+      <a href="Simulator.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"></path></svg>Симулятор</a>
+    </nav>
+    <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 8px 0; border-top: 1px solid #E3E6EB">
+      <span style="font-size: 13px; font-weight: 600">owner@romashka.ru</span>
+      <span style="font-size: 12px; color: #5B6370">Роль: Владелец</span>
+      <a href="Main.dc.html" style="font-size: 13px; font-weight: 600">Выйти</a>
+    </div>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px 48px; box-sizing: border-box">
+    <div style="max-width: 1160px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+      <header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <nav aria-label="Хлебные крошки" style="font-size: 13px; color: #5B6370"><a href="Agents.dc.html">Агенты</a> / Квалификатор лидов</nav>
+          <h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.01em">Квалификатор лидов</h1>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button type="button" class="btn btn-danger">Удалить</button>
+          <a href="Simulator.dc.html" class="btn btn-ghost">Проверить в симуляторе</a>
+          <button type="button" class="btn btn-primary">Сохранить</button>
+        </div>
+      </header>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+        <div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+          <section class="card" aria-labelledby="s-main">
+            <h2 id="s-main">Основное</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; align-items: end">
+              <div class="field">
+                <label for="name">Название агента</label>
+                <input id="name" class="inp" type="text" value="Квалификатор лидов">
+              </div>
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; border: 1px solid #E3E6EB; border-radius: 8px">
+                <span class="lbl" id="l-active">Агент активен</span>
+                <button type="button" class="sw" aria-labelledby="l-active" aria-pressed="{{activeOn}}" onClick="{{toggleActive}}"></button>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="s-prompt">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+              <h2 id="s-prompt">Системный промпт</h2>
+              <span class="hint">1 284 / 16 000 символов</span>
+            </div>
+            <div class="field">
+              <label for="prompt" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Текст системного промпта</label>
+              <textarea id="prompt" class="inp" rows="10" value="{{promptText}}" onChange="{{noop}}"></textarea>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <span class="lbl">Переменные — нажмите, чтобы вставить</span>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                <button type="button" class="chip">{{v1}}</button>
+                <button type="button" class="chip">{{v2}}</button>
+                <button type="button" class="chip">{{v3}}</button>
+                <button type="button" class="chip">{{v4}}</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="s-llm">
+            <h2 id="s-llm">Модель</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px">
+              <div class="field">
+                <label for="model">Модель</label>
+                <select id="model" class="inp">
+                  <option>gpt-4o-mini</option>
+                  <option>gpt-4o</option>
+                  <option>claude-3-5-sonnet</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="temp">Температура: <span class="mono">{{temp}}</span></label>
+                <input id="temp" type="range" min="0" max="1" step="0.1" value="{{temp}}" onChange="{{setTemp}}">
+                <div style="display: flex; justify-content: space-between" class="hint"><span>Точнее</span><span>Креативнее</span></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="s-buffer">
+            <h2 id="s-buffer">Буфер входящих сообщений</h2>
+            <p class="hint" style="margin: 0; font-size: 13px">Клиенты часто пишут несколькими короткими сообщениями. Агент ждёт паузу и отвечает на всё сразу. Каждое новое сообщение продлевает ожидание.</p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; align-items: start">
+              <div class="field">
+                <label for="buf">Ждать после последнего сообщения, сек</label>
+                <input id="buf" class="inp" type="number" min="0" max="60" value="5">
+                <span class="hint">0 — отвечать сразу. Рекомендуем 5–10.</span>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #F5F6F8; border-radius: 8px">
+                <span class="lbl">Как это выглядит</span>
+                <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px">
+                  <span style="padding: 4px 8px; border-radius: 6px; background: #fff; border: 1px solid #E3E6EB">Здравствуйте</span>
+                  <span style="padding: 4px 8px; border-radius: 6px; background: #fff; border: 1px solid #E3E6EB">хочу букет</span>
+                  <span style="padding: 4px 8px; border-radius: 6px; background: #fff; border: 1px solid #E3E6EB">на завтра</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B6370" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+                  <span style="padding: 4px 8px; border-radius: 6px; background: #E6F2EE; color: #0B6E55; font-weight: 700">1 запрос к модели</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="s-split">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+              <div style="display: flex; flex-direction: column; gap: 4px">
+                <h2 id="s-split">Деление ответа на сообщения</h2>
+                <span class="hint">Длинный ответ уходит частями с паузой — как пишет человек</span>
+              </div>
+              <button type="button" class="sw" aria-label="Деление ответа" aria-pressed="{{splitOn}}" onClick="{{toggleSplit}}"></button>
+            </div>
+            <sc-if value="{{split}}" hint-placeholder-val="{{true}}">
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px">
+                <div class="field">
+                  <label for="delim">Делить</label>
+                  <select id="delim" class="inp">
+                    <option>По абзацам (пустая строка)</option>
+                    <option>По строкам</option>
+                    <option>По своему разделителю</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="delay">Пауза между частями, сек</label>
+                  <input id="delay" class="inp" type="number" min="0" max="30" value="2">
+                </div>
+              </div>
+              <p class="hint" style="margin: 0">Если клиент напишет, пока части ещё отправляются, неотправленные части отменяются и агент отвечает заново.</p>
+            </sc-if>
+          </section>
+
+          <section class="card" aria-labelledby="s-pause">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+              <div style="display: flex; flex-direction: column; gap: 4px">
+                <h2 id="s-pause">Пауза при ответе оператора</h2>
+                <span class="hint">Когда оператор пишет клиенту сам, агент замолкает в этом диалоге</span>
+              </div>
+              <button type="button" class="sw" aria-label="Пауза при ответе оператора" aria-pressed="{{pauseOn}}" onClick="{{togglePause}}"></button>
+            </div>
+            <sc-if value="{{pause}}" hint-placeholder-val="{{true}}">
+              <div class="field" style="max-width: 280px">
+                <label for="resume">Снять паузу автоматически через, ч</label>
+                <input id="resume" class="inp" type="number" min="0" value="2">
+                <span class="hint">0 — только вручную</span>
+              </div>
+            </sc-if>
+          </section>
+        </div>
+
+        <aside style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+          <section class="card" aria-labelledby="s-wa">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+              <h2 id="s-wa">WhatsApp</h2>
+              <span style="font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #FCF1E1; color: #8A4B05">QR_READY</span>
+            </div>
+            <div style="align-self: center; padding: 16px; background: #fff; border: 1px solid #E3E6EB; border-radius: 12px">
+              <svg width="210" height="210" viewBox="0 0 25 25" role="img" aria-label="QR-код для подключения WhatsApp" shape-rendering="crispEdges">
+                <rect width="25" height="25" fill="#fff"></rect>
+                <sc-for list="{{qr}}" as="c" hint-placeholder-count="40">
+                  <rect x="{{c.x}}" y="{{c.y}}" width="1" height="1" fill="#14171C"></rect>
+                </sc-for>
+                <rect x="0.5" y="0.5" width="6" height="6" fill="none" stroke="#14171C" stroke-width="1"></rect>
+                <rect x="2" y="2" width="3" height="3" fill="#14171C"></rect>
+                <rect x="18.5" y="0.5" width="6" height="6" fill="none" stroke="#14171C" stroke-width="1"></rect>
+                <rect x="20" y="2" width="3" height="3" fill="#14171C"></rect>
+                <rect x="0.5" y="18.5" width="6" height="6" fill="none" stroke="#14171C" stroke-width="1"></rect>
+                <rect x="2" y="20" width="3" height="3" fill="#14171C"></rect>
+              </svg>
+            </div>
+            <ol style="margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.6; color: #3A414C">
+              <li>Откройте WhatsApp на телефоне</li>
+              <li>Настройки → Связанные устройства</li>
+              <li>Нажмите «Привязать устройство» и наведите камеру</li>
+            </ol>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap">
+              <button type="button" class="btn btn-ghost" style="flex: 1 1 auto">Обновить QR</button>
+              <button type="button" class="btn btn-danger" style="flex: 1 1 auto">Отключить</button>
+            </div>
+            <div style="display: flex; gap: 10px; padding: 12px; border-radius: 8px; background: #FCF1E1; color: #6B3A04; font-size: 12px; line-height: 1.5">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><path d="M12 3l9 16H3z"></path><path d="M12 10v4M12 17h.01"></path></svg>
+              <span>Неофициальное подключение. WhatsApp может заблокировать номер — задержки и «печатает…» не защищают от этого. Не используйте основной номер компании.</span>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="s-states" style="gap: 12px">
+            <h2 id="s-states">Состояния подключения</h2>
+            <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 13px">
+              <li style="display: flex; gap: 10px; align-items: center"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #9AA1AC"></span><span class="mono" style="font-size: 12px; min-width: 112px">DISCONNECTED</span><span style="color: #5B6370">не подключён</span></li>
+              <li style="display: flex; gap: 10px; align-items: center"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #C27A0E"></span><span class="mono" style="font-size: 12px; min-width: 112px">QR_READY</span><span style="color: #5B6370">ждёт сканирования</span></li>
+              <li style="display: flex; gap: 10px; align-items: center"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #1F9D74"></span><span class="mono" style="font-size: 12px; min-width: 112px">CONNECTED</span><span style="color: #5B6370">номер и время подключения</span></li>
+              <li style="display: flex; gap: 10px; align-items: center"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #B42318"></span><span class="mono" style="font-size: 12px; min-width: 112px">BLOCKED</span><span style="color: #5B6370">номер заблокирован</span></li>
+            </ul>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1760}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { active: true, split: true, pause: true, temp: '0.5' };
+  }
+  renderVals() {
+    const qr = [];
+    for (let y = 0; y < 25; y++) {
+      for (let x = 0; x < 25; x++) {
+        const finder = (x < 8 && y < 8) || (x > 16 && y < 8) || (x < 8 && y > 16);
+        if (!finder && ((x * 7 + y * 13 + x * y) % 3 === 0)) qr.push({ x: x, y: y });
+      }
+    }
+    const s = this.state;
+    return {
+      qr: qr,
+      promptText: 'Ты — менеджер компании «Ромашка». Обращайся к клиенту по имени: {{client_name}}.\nСегодня {{current_date}}, сейчас {{current_time}}.\n\nЗадача: выяснить, что нужно клиенту, бюджет и сроки. Задавай по одному вопросу за раз.\nЕсли клиент просит живого менеджера — вежливо ответь, что передаёшь диалог.',
+      noop: () => {},
+      v1: '{{client_name}}', v2: '{{client_phone}}', v3: '{{current_date}}', v4: '{{current_time}}',
+      activeOn: s.active ? 'true' : 'false',
+      split: s.split, splitOn: s.split ? 'true' : 'false',
+      pause: s.pause, pauseOn: s.pause ? 'true' : 'false',
+      temp: s.temp,
+      setTemp: (e) => this.setState({ temp: e.target.value }),
+      toggleActive: () => this.setState({ active: !s.active }),
+      toggleSplit: () => this.setState({ split: !s.split }),
+      togglePause: () => this.setState({ pause: !s.pause })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+node_modules/
+.next/
+dist/
+build/
+coverage/
+*.log
+.DS_Store
+.env
+.env.local
+.env.*.local
+doc_cache/
+downloaded_chunks/
+turbopack_chunks/
+*.tsbuildinfo
