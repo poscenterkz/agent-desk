@@ -7,6 +7,8 @@ import { Button, Input } from '@/components/ui';
 import type { Dialog } from '@/lib/types';
 import { DialogListItem } from './dialog-list-item';
 
+type DialogFilter = 'all' | 'paused' | 'banned';
+
 export function DialogList({
   dialogs, selectedId, onSelect, agentId, agentName, onClearAgent, loading, error, onRetry,
 }: {
@@ -21,11 +23,14 @@ export function DialogList({
   onRetry: () => void;
 }) {
   const [query, setQuery] = useState('');
-  const [paused, setPaused] = useState(false);
+  const [filter, setFilter] = useState<DialogFilter>('all');
   const normalized = query.trim().toLocaleLowerCase('ru');
   const filtered = dialogs.filter(dialog => {
     const matches = `${dialog.clientName || ''} ${dialog.clientPhone}`.toLocaleLowerCase('ru').includes(normalized);
-    return matches && (!paused || dialog.isPaused);
+    const matchesFilter = filter === 'all' ||
+      (filter === 'paused' && dialog.isPaused) ||
+      (filter === 'banned' && dialog.isBanned);
+    return matches && matchesFilter;
   });
 
   return (
@@ -49,12 +54,21 @@ export function DialogList({
             onChange={event => setQuery(event.target.value)} />
         </label>
         <div className="flex flex-wrap gap-1.5">
-          {[false, true].map(value => (
-            <button key={String(value)} type="button" aria-pressed={paused === value} onClick={() => setPaused(value)}
+          {([
+            { value: 'all', label: 'Все' },
+            { value: 'paused', label: 'На паузе' },
+            { value: 'banned', label: 'Заблокированные' },
+          ] as const).map(item => (
+            <button
+              key={item.value}
+              type="button"
+              aria-pressed={filter === item.value}
+              onClick={() => setFilter(item.value)}
               className={`min-h-11 rounded-full border px-3 text-[13px] font-bold ${
-                paused === value ? 'border-ink bg-ink text-white' : 'border-field bg-surface text-tertiary'
-              }`}>
-              {value ? 'На паузе' : 'Все'}
+                filter === item.value ? 'border-ink bg-ink text-white' : 'border-field bg-surface text-tertiary'
+              }`}
+            >
+              {item.label}
             </button>
           ))}
         </div>

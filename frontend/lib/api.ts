@@ -27,6 +27,7 @@ export function getToken(): string | null {
 export function setSession(auth: AuthResponse): void {
   localStorage.setItem(TOKEN_KEY, auth.accessToken);
   localStorage.setItem(USER_KEY, JSON.stringify(auth.user));
+  redirectingToLogin = false;
 }
 
 export function clearSession(): void {
@@ -37,17 +38,66 @@ export function clearSession(): void {
 
 const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+let refreshPromise: Promise<string | null> | null = null;
+let redirectingToLogin = false;
+const noRefreshPaths = new Set([
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/refresh',
+  '/api/auth/logout',
+]);
+
+function expireSession(): void {
+  clearSession();
+  if (typeof window === 'undefined' || redirectingToLogin) return;
+  if (window.location.pathname !== '/login') {
+    redirectingToLogin = true;
+    window.location.assign('/login');
+  }
+}
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const response = await fetch(`${base}/api/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+        });
+        if (!response.ok) return null;
+        const data = await response.json() as { accessToken?: string };
+        if (!data.accessToken) return null;
+        localStorage.setItem(TOKEN_KEY, data.accessToken);
+        return data.accessToken;
+      } catch {
+        return null;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+  }
+  return refreshPromise;
+}
+
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+  retried = false,
+): Promise<T> {
   const token = getToken();
   const headers = new Headers(options.headers);
   if (options.body) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  const response = await fetch(`${base}${path}`, { ...options, headers });
+  const credentials = path.startsWith('/api/auth/') ? 'include' : options.credentials;
+  const response = await fetch(`${base}${path}`, { ...options, headers, credentials });
 
-  if (response.status === 401 && typeof window !== 'undefined' &&
-      path !== '/api/auth/login' && path !== '/api/auth/register') {
-    clearSession();
-    window.location.assign('/login');
+  if (response.status === 401 && !retried && !noRefreshPaths.has(path)) {
+    const accessToken = await refreshAccessToken();
+    if (accessToken) return request<T>(path, options, true);
+    expireSession();
+  } else if (response.status === 401 && retried) {
+    expireSession();
   }
 
   if (!response.ok) {
@@ -79,6 +129,7 @@ export const api = {
       method: 'POST',
       body: body({ email, password, organizationName }),
     }),
+  logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
   me: () => request<User>('/api/auth/me'),
   agents: () => request<Agent[]>('/api/agents'),
   agent: (id: string) => request<Agent>(`/api/agents/${encodeURIComponent(id)}`),
@@ -122,6 +173,10 @@ export const api = {
   pause: (id: string, isPaused: boolean) => request<Dialog>(
     `/api/dialogs/${encodeURIComponent(id)}/pause`,
     { method: 'PATCH', body: body({ isPaused }) },
+  ),
+  banDialog: (id: string, isBanned: boolean) => request<Dialog>(
+    `/api/dialogs/${encodeURIComponent(id)}/ban`,
+    { method: 'PATCH', body: body({ isBanned }) },
   ),
   inbound: (data: InboundInput) => request<InboundResponse>('/api/mock/inbound-message', {
     method: 'POST',

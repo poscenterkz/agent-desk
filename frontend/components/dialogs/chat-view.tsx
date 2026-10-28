@@ -86,6 +86,11 @@ export function ChatView({
           <p className="break-all font-mono text-xs text-secondary">
             {dialog.clientPhone} · WhatsApp · {dialog.agent.name}
           </p>
+          {dialog.isBanned && (
+            <Badge tone="error" className="mt-2">
+              Клиент заблокирован
+            </Badge>
+          )}
           {dialog.lastError && (
             <div className="mt-2 min-w-0">
               <Badge tone="error" className="mb-1.5">
@@ -146,7 +151,7 @@ export function ChatView({
                 )}
                 <MessageBubble
                   message={message}
-                  onRetry={wasRetried ? undefined : onRetryMessage}
+                  onRetry={dialog.isBanned || wasRetried ? undefined : onRetryMessage}
                 />
               </div>
             );
@@ -162,6 +167,7 @@ export function ChatView({
         key={dialog.id}
         onSend={onSend}
         pauseOnSend={pauseOnOperatorMessage}
+        disabled={dialog.isBanned}
       />
     </section>
   );

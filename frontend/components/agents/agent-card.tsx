@@ -11,6 +11,7 @@ const labels: Record<WhatsAppStatus, string> = {
 const splits = {
   double_newline: 'по абзацам',
   newline: 'по строкам',
+  sentence: 'по предложениям',
   custom: 'свой разделитель',
 };
 

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Bot, FlaskConical, MessageCircle, UserRound } from 'lucide-react';
-import { clearSession } from '@/lib/api';
+import { api, clearSession } from '@/lib/api';
 import type { User } from '@/lib/types';
 
 const items = [
@@ -30,6 +30,16 @@ export function Sidebar({ user, error }: { user: User | null; error: string }) {
   const accountDesktop = 'md:mt-auto md:flex-col md:items-start md:gap-2';
   const logo = 'flex h-8 w-8 items-center justify-center rounded-control bg-accent text-sm font-extrabold text-white';
   const desktop = 'md:min-h-screen md:w-[220px] md:gap-6 md:border-b-0 md:border-r md:py-5';
+
+  async function logout() {
+    try {
+      await api.logout();
+    } catch {
+      // Continue with local sign-out if the API is unavailable.
+    }
+    clearSession();
+    router.replace('/login');
+  }
 
   useEffect(() => {
     if (!profileOpen) return;
@@ -100,8 +110,7 @@ export function Sidebar({ user, error }: { user: User | null; error: string }) {
               type="button"
               onClick={() => {
                 setProfileOpen(false);
-                clearSession();
-                router.replace('/login');
+                void logout();
               }}
               className="min-h-11 text-left text-[13px] font-semibold text-accent hover:text-accent-hover"
             >
@@ -132,10 +141,7 @@ export function Sidebar({ user, error }: { user: User | null; error: string }) {
         <span className="text-xs text-secondary">{org && `Роль: ${roles[org.role] || org.role}`}</span>
         <button
           type="button"
-          onClick={() => {
-            clearSession();
-            router.replace('/login');
-          }}
+          onClick={() => void logout()}
           className="min-h-11 text-[13px] font-semibold text-accent hover:text-accent-hover md:min-h-0"
         >
           Выйти

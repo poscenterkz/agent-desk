@@ -16,15 +16,29 @@ export class AgentsService {
         temperature: dto.temperature ?? 0.5,
         bufferSeconds: dto.bufferSeconds ?? 0,
         isActive: dto.isActive ?? true,
-        splittingConfig: dto.splittingConfig ?? {
+        contextConfig: (dto.contextConfig ?? {
+          maxMessages: 30,
+          maxAgeHours: 0,
+        }) as any,
+        splittingConfig: (dto.splittingConfig ?? {
           enabled: false,
           delimiter: 'double_newline',
+          delayMode: 'fixed',
           fixedDelaySeconds: 2,
-        },
-        pauseConfig: dto.pauseConfig ?? {
+          randomMinSeconds: 2,
+          randomMaxSeconds: 5,
+        }) as any,
+        pauseConfig: (dto.pauseConfig ?? {
           userIntervention: false,
           autoResumeHours: 0,
-        },
+          ignoreFirstMessage: false,
+          exemptionPhrases: [],
+        }) as any,
+        keywordConfig: (dto.keywordConfig ?? {
+          stopPhrases: [],
+          resumePhrases: [],
+        }) as any,
+        timezone: dto.timezone ?? 'Europe/Moscow',
       },
     });
   }
@@ -67,8 +81,11 @@ export class AgentsService {
         temperature: dto.temperature,
         bufferSeconds: dto.bufferSeconds,
         isActive: dto.isActive,
-        splittingConfig: dto.splittingConfig,
-        pauseConfig: dto.pauseConfig,
+        contextConfig: dto.contextConfig ? (dto.contextConfig as any) : undefined,
+        splittingConfig: dto.splittingConfig ? (dto.splittingConfig as any) : undefined,
+        pauseConfig: dto.pauseConfig ? (dto.pauseConfig as any) : undefined,
+        keywordConfig: dto.keywordConfig ? (dto.keywordConfig as any) : undefined,
+        timezone: dto.timezone,
       },
     });
   }

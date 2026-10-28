@@ -34,6 +34,7 @@ export function formatMessageDay(value: string, now = new Date()): string {
 
 export function pauseReasonLabel(reason: import('./types').PauseReason): string {
   if (reason === 'OPERATOR_INTERVENTION') return 'оператор ответил';
+  if (reason === 'STOP_PHRASE') return 'клиент написал стоп-фразу';
   return 'пауза вручную';
 }
 

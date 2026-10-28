@@ -140,9 +140,41 @@ export class OrchestratorService implements OnModuleInit {
         clientPhone: senderPhone,
         clientName: trimmedSenderName || 'WhatsApp User',
         isPaused: false,
+        isBanned: false,
         lastMessageAt: new Date(),
       },
     });
+
+    // Ban check: incoming message to a banned dialog is NOT saved and returns DIALOG_BANNED (Stage 5 Item 6)
+    if (dialog.isBanned) {
+      this.logger.warn(`Inbound message rejected: Dialog ${dialog.id} is banned`);
+      if (this.prisma.inboundDeduplication?.update) {
+        await this.prisma.inboundDeduplication.update({
+          where: {
+            organizationId_channelType_externalMessageId: {
+              organizationId: agent.organizationId,
+              channelType: 'whatsapp',
+              externalMessageId,
+            },
+          },
+          data: { status: 'PROCESSED' },
+        });
+      }
+      return { status: 'DIALOG_BANNED', dialogId: dialog.id };
+    }
+
+    // Interruption check: cancel all PENDING OutboundJobs for this dialog before buffering (Stage 5 Item 2)
+    if (this.prisma.outboundJob?.updateMany) {
+      await this.prisma.outboundJob.updateMany({
+        where: {
+          dialogId: dialog.id,
+          status: 'PENDING',
+        },
+        data: {
+          status: 'CANCELLED',
+        },
+      });
+    }
 
     // 4. Save incoming User message to database
     await this.prisma.message.create({
@@ -175,6 +207,34 @@ export class OrchestratorService implements OnModuleInit {
         lastMessageAt: new Date(),
       },
     });
+
+    // Keyword check for stopPhrases in client message (Stage 5 Item 5)
+    const keywordConfig = agent.keywordConfig as any;
+    const stopPhrases = (keywordConfig?.stopPhrases as string[]) || [];
+    const hasStopPhrase = stopPhrases.some(
+      (phrase: string) => phrase && text.toLowerCase().includes(phrase.toLowerCase().trim()),
+    );
+
+    if (hasStopPhrase) {
+      this.logger.log(`Stop phrase detected for dialog ${dialog.id}. Pausing dialog with STOP_PHRASE.`);
+      await this.prisma.dialog.update({
+        where: { id: dialog.id },
+        data: {
+          isPaused: true,
+          pausedAt: new Date(),
+          pauseReason: 'STOP_PHRASE',
+        },
+      });
+
+      if (this.prisma.outboundJob?.updateMany) {
+        await this.prisma.outboundJob.updateMany({
+          where: { dialogId: dialog.id, status: 'PENDING' },
+          data: { status: 'CANCELLED' },
+        });
+      }
+
+      return { status: 'STOP_PHRASE', dialogId: dialog.id };
+    }
 
     // 5. Auto-resume check if dialog was paused (Item 5)
     if (dialog.isPaused && dialog.pausedAt) {
@@ -470,6 +530,68 @@ export class OrchestratorService implements OnModuleInit {
   }
 
   /**
+   * Render prompt variables: {{client_name}}, {{client_phone}}, {{current_date}}, {{current_time}}
+   * Unrecognized {{...}} variables remain untouched.
+   */
+  renderPromptVariables(
+    template: string,
+    clientName?: string | null,
+    clientPhone?: string | null,
+    timezone: string = 'Europe/Moscow',
+  ): string {
+    if (!template) return '';
+
+    let tz = timezone || 'Europe/Moscow';
+    try {
+      Intl.DateTimeFormat(undefined, { timeZone: tz });
+    } catch {
+      tz = 'Europe/Moscow';
+    }
+
+    const now = new Date();
+
+    // DD.MM.YYYY
+    const dateParts = new Intl.DateTimeFormat('ru-RU', {
+      timeZone: tz,
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }).formatToParts(now);
+
+    const day = dateParts.find((p) => p.type === 'day')?.value || '01';
+    const month = dateParts.find((p) => p.type === 'month')?.value || '01';
+    const year = dateParts.find((p) => p.type === 'year')?.value || '2026';
+    const currentDate = `${day}.${month}.${year}`;
+
+    // HH:MM (24-hour format)
+    const timeParts = new Intl.DateTimeFormat('ru-RU', {
+      timeZone: tz,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(now);
+
+    const hour = (timeParts.find((p) => p.type === 'hour')?.value || '00').padStart(2, '0');
+    const minute = (timeParts.find((p) => p.type === 'minute')?.value || '00').padStart(2, '0');
+    const currentTime = `${hour}:${minute}`;
+
+    const replacements: Record<string, string> = {
+      '{{client_name}}': clientName || '',
+      '{{client_phone}}': clientPhone || '',
+      '{{current_date}}': currentDate,
+      '{{current_time}}': currentTime,
+    };
+
+    return template.replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (match) => {
+      const lower = match.toLowerCase();
+      if (lower in replacements) {
+        return replacements[lower];
+      }
+      return match;
+    });
+  }
+
+  /**
    * Generate reply using LLM and dispatch through WhatsApp with pre-send checks & splitting
    */
   private async generateAndDispatchReply(dialogId: string, agentId: string, triggerText: string): Promise<string> {
@@ -483,15 +605,48 @@ export class OrchestratorService implements OnModuleInit {
       throw new Error(`Agent not found: ${agentId}`);
     }
 
-    // Fetch conversation history
-    const recentMessages = await this.prisma.message.findMany({
-      where: { dialogId },
-      orderBy: { createdAt: 'asc' },
-      take: 20,
+    const dialog = await this.prisma.dialog.findUnique({
+      where: { id: dialogId },
     });
 
+    if (!dialog) {
+      throw new Error(`Dialog not found: ${dialogId}`);
+    }
+
+    // Context history fetch (Stage 5 Item 1):
+    // Latest contextConfig.maxMessages (order desc + reverse), only status SENT, filter by maxAgeHours
+    const contextConfig = (agent.contextConfig as any) || {};
+    const maxMessages = Math.min(Math.max(Number(contextConfig.maxMessages ?? 30), 1), 100);
+    const maxAgeHours = Number(contextConfig.maxAgeHours ?? 0);
+
+    const whereClause: any = {
+      dialogId,
+      status: 'SENT',
+    };
+
+    if (maxAgeHours > 0) {
+      const minCreatedAt = new Date(Date.now() - maxAgeHours * 3600000);
+      whereClause.createdAt = { gte: minCreatedAt };
+    }
+
+    const recentMessagesDesc = await this.prisma.message.findMany({
+      where: whereClause,
+      orderBy: { createdAt: 'desc' },
+      take: maxMessages,
+    });
+
+    const recentMessages = recentMessagesDesc.reverse();
+
+    // Substitute prompt variables (Stage 5 Item 3)
+    const renderedSystemPrompt = this.renderPromptVariables(
+      agent.systemPrompt,
+      dialog.clientName,
+      dialog.clientPhone,
+      agent.timezone || 'Europe/Moscow',
+    );
+
     const llmMessages: LlmMessage[] = [
-      { role: 'system', content: agent.systemPrompt },
+      { role: 'system', content: renderedSystemPrompt },
     ];
 
     for (const msg of recentMessages) {
@@ -532,19 +687,19 @@ export class OrchestratorService implements OnModuleInit {
       },
     });
 
-    // Check message splitting settings (Item 4)
-    const splittingConfig = agent.splittingConfig as any;
+    // Check message splitting settings (Stage 5 Item 7)
+    const splittingConfig = (agent.splittingConfig as any) || {};
     const isSplittingEnabled = splittingConfig?.enabled ?? false;
 
     const parts = this.splittingService.splitResponse(rawReply, {
       enabled: isSplittingEnabled,
-      delimiter: splittingConfig?.delimiter,
+      delimiter: splittingConfig?.delimiter ?? 'double_newline',
       customDelimiter: splittingConfig?.customDelimiter,
-      fixedDelaySeconds: splittingConfig?.fixedDelaySeconds ?? splittingConfig?.delay?.fixed_seconds,
+      delayMode: splittingConfig?.delayMode ?? 'fixed',
+      fixedDelaySeconds: splittingConfig?.fixedDelaySeconds ?? 2,
+      randomMinSeconds: splittingConfig?.randomMinSeconds ?? 2,
+      randomMaxSeconds: splittingConfig?.randomMaxSeconds ?? 5,
     });
-
-    const dialog = await this.prisma.dialog.findUnique({ where: { id: dialogId } });
-    if (!dialog) return rawReply;
 
     // Part 0 (first part) is sent immediately
     if (parts.length > 0) {

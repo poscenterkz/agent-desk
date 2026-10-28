@@ -3,14 +3,44 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Button, Card, Input, Select, Switch, Textarea, buttonClasses } from '@/components/ui';
+import { Button, Card, Input, Select, Switch, TagInput, Textarea, buttonClasses } from '@/components/ui';
 import { WhatsAppPanel } from './whatsapp-panel';
 import { defaultAgent, normalizeAgent } from '@/lib/agent';
 import { api } from '@/lib/api';
 import type { AgentInput } from '@/lib/types';
 
 const variables = ['client_name', 'client_phone', 'current_date', 'current_time'];
-type ErrorField = 'name' | 'systemPrompt' | 'buffer' | 'temperature' | 'delay' | 'resume' | 'delimiter';
+const delayModes = [
+  { value: 'fixed', label: 'Фиксированная' },
+  { value: 'random', label: 'Случайная' },
+  { value: 'typing', label: 'Как печатает человек' },
+] as const;
+const russianTimezones = [
+  { value: 'Europe/Kaliningrad', offset: '+02:00' },
+  { value: 'Europe/Moscow', offset: '+03:00' },
+  { value: 'Europe/Samara', offset: '+04:00' },
+  { value: 'Asia/Yekaterinburg', offset: '+05:00' },
+  { value: 'Asia/Omsk', offset: '+06:00' },
+  { value: 'Asia/Krasnoyarsk', offset: '+07:00' },
+  { value: 'Asia/Irkutsk', offset: '+08:00' },
+  { value: 'Asia/Yakutsk', offset: '+09:00' },
+  { value: 'Asia/Vladivostok', offset: '+10:00' },
+  { value: 'Asia/Magadan', offset: '+11:00' },
+  { value: 'Asia/Kamchatka', offset: '+12:00' },
+] as const;
+type ErrorField =
+  | 'name'
+  | 'systemPrompt'
+  | 'buffer'
+  | 'temperature'
+  | 'contextMessages'
+  | 'contextAge'
+  | 'delay'
+  | 'randomMin'
+  | 'randomMax'
+  | 'delayRange'
+  | 'resume'
+  | 'delimiter';
 type Errors = Partial<Record<ErrorField, string>>;
 const labelClass = 'flex min-w-0 flex-col gap-1.5 text-[13px] font-semibold text-tertiary';
 const hintClass = 'text-xs font-normal leading-relaxed text-secondary';
@@ -27,10 +57,28 @@ function validate(agent: AgentInput): Errors {
   if (!Number.isFinite(agent.temperature) || agent.temperature < 0 || agent.temperature > 1) {
     errors.temperature = 'Введите значение от 0 до 1';
   }
+  if (!Number.isInteger(agent.contextConfig.maxMessages) ||
+      agent.contextConfig.maxMessages < 1 || agent.contextConfig.maxMessages > 100) {
+    errors.contextMessages = 'Введите целое число от 1 до 100';
+  }
+  if (!Number.isFinite(agent.contextConfig.maxAgeHours) || agent.contextConfig.maxAgeHours < 0) {
+    errors.contextAge = 'Введите число не меньше 0';
+  }
   if (agent.splittingConfig.enabled) {
-    const delay = agent.splittingConfig.fixedDelaySeconds;
-    if (!Number.isInteger(delay) || delay < 0 || delay > 30) {
-      errors.delay = 'Введите целое число от 0 до 30';
+    if (agent.splittingConfig.delayMode === 'fixed') {
+      const delay = agent.splittingConfig.fixedDelaySeconds;
+      if (!Number.isInteger(delay) || delay < 0 || delay > 30) {
+        errors.delay = 'Введите целое число от 0 до 30';
+      }
+    }
+    if (agent.splittingConfig.delayMode === 'random') {
+      const min = agent.splittingConfig.randomMinSeconds;
+      const max = agent.splittingConfig.randomMaxSeconds;
+      if (!Number.isFinite(min) || min < 0) errors.randomMin = 'Введите число не меньше 0';
+      if (!Number.isFinite(max) || max < 0) errors.randomMax = 'Введите число не меньше 0';
+      if (Number.isFinite(min) && Number.isFinite(max) && min > max) {
+        errors.delayRange = 'Значение «от» должно быть не больше «до»';
+      }
     }
     if (agent.splittingConfig.delimiter === 'custom' && !agent.splittingConfig.customDelimiter?.trim()) {
       errors.delimiter = 'Введите разделитель';
@@ -63,6 +111,34 @@ export function AgentForm({ agentId }: { agentId?: string }) {
     'rounded-control border border-border px-3';
   const chipClass = 'min-h-11 rounded-md border border-field bg-background px-2.5 ' +
     'font-mono text-xs hover:bg-accent-soft';
+
+  function updateContext(patch: Partial<AgentInput['contextConfig']>) {
+    setAgent(current => ({
+      ...current,
+      contextConfig: { ...current.contextConfig, ...patch },
+    }));
+  }
+
+  function updateSplitting(patch: Partial<AgentInput['splittingConfig']>) {
+    setAgent(current => ({
+      ...current,
+      splittingConfig: { ...current.splittingConfig, ...patch },
+    }));
+  }
+
+  function updatePause(patch: Partial<AgentInput['pauseConfig']>) {
+    setAgent(current => ({
+      ...current,
+      pauseConfig: { ...current.pauseConfig, ...patch },
+    }));
+  }
+
+  function updateKeywords(patch: Partial<AgentInput['keywordConfig']>) {
+    setAgent(current => ({
+      ...current,
+      keywordConfig: { ...current.keywordConfig, ...patch },
+    }));
+  }
 
   useEffect(() => {
     if (!agentId) return;
@@ -281,6 +357,37 @@ export function AgentForm({ agentId }: { agentId?: string }) {
               </div>
             </Card>
             <Card className="flex flex-col gap-[18px]">
+              <h2 className={headingClass}>Память диалога</h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className={labelClass}>
+                  Помнить последних сообщений
+                  <Input
+                    type="number"
+                    min="1"
+                    max="100"
+                    step="1"
+                    value={Number.isNaN(agent.contextConfig.maxMessages)
+                      ? '' : agent.contextConfig.maxMessages}
+                    onChange={event => updateContext({ maxMessages: event.target.valueAsNumber })}
+                  />
+                  <FieldError text={errors.contextMessages} />
+                </label>
+                <label className={labelClass}>
+                  Забывать сообщения старше, ч
+                  <Input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={Number.isNaN(agent.contextConfig.maxAgeHours)
+                      ? '' : agent.contextConfig.maxAgeHours}
+                    onChange={event => updateContext({ maxAgeHours: event.target.valueAsNumber })}
+                  />
+                  <FieldError text={errors.contextAge} />
+                </label>
+              </div>
+              <p className={hintClass}>Чем больше память, тем дороже каждый ответ</p>
+            </Card>
+            <Card className="flex flex-col gap-[18px]">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className={headingClass}>Деление ответа на сообщения</h2>
@@ -289,44 +396,111 @@ export function AgentForm({ agentId }: { agentId?: string }) {
                     человек
                   </p>
                 </div>
-                <Switch aria-label="Деление ответа" pressed={agent.splittingConfig.enabled}
-                  onPressedChange={enabled => setAgent({
-                    ...agent, splittingConfig: { ...agent.splittingConfig, enabled },
-                  })} />
+                <Switch
+                  aria-label="Деление ответа"
+                  pressed={agent.splittingConfig.enabled}
+                  onPressedChange={enabled => updateSplitting({ enabled })}
+                />
               </div>
               {agent.splittingConfig.enabled && (
                 <>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className={labelClass}>
-                      Делить
-                      <Select value={agent.splittingConfig.delimiter} onChange={e => setAgent({
-                        ...agent, splittingConfig: {
-                          ...agent.splittingConfig,
-                          delimiter: e.target.value as AgentInput['splittingConfig']['delimiter'],
-                        },
-                      })}>
-                        <option value="double_newline">По абзацам (пустая строка)</option>
-                        <option value="newline">По строкам</option>
-                        <option value="custom">По своему разделителю</option>
-                      </Select>
-                    </label>
-                    <label className={labelClass}>
-                      Пауза между частями, сек
-                      <Input type="number" min="0" max="30"
+                  <label className={labelClass}>
+                    Делить
+                    <Select
+                      value={agent.splittingConfig.delimiter}
+                      onChange={event => updateSplitting({
+                        delimiter: event.target.value as AgentInput['splittingConfig']['delimiter'],
+                      })}
+                    >
+                      <option value="double_newline">По абзацам (пустая строка)</option>
+                      <option value="newline">По строкам</option>
+                      <option value="sentence">По предложениям</option>
+                      <option value="custom">По своему разделителю</option>
+                    </Select>
+                  </label>
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[13px] font-semibold text-tertiary">
+                      Пауза между частями
+                    </span>
+                    <div role="group" aria-label="Режим паузы" className="flex flex-wrap gap-2">
+                      {delayModes.map(mode => (
+                        <button
+                          key={mode.value}
+                          type="button"
+                          aria-pressed={agent.splittingConfig.delayMode === mode.value}
+                          onClick={() => updateSplitting({ delayMode: mode.value })}
+                          className={`min-h-11 rounded-control border px-3 text-[13px] font-bold ${
+                            agent.splittingConfig.delayMode === mode.value
+                              ? 'border-ink bg-ink text-white'
+                              : 'border-field bg-surface text-tertiary'
+                          }`}
+                        >
+                          {mode.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {agent.splittingConfig.delayMode === 'fixed' && (
+                    <label className={`${labelClass} max-w-[280px]`}>
+                      Пауза, сек
+                      <Input
+                        type="number"
+                        min="0"
+                        max="30"
+                        step="1"
                         value={Number.isNaN(agent.splittingConfig.fixedDelaySeconds)
                           ? '' : agent.splittingConfig.fixedDelaySeconds}
-                        onChange={e => setAgent({ ...agent, splittingConfig: {
-                          ...agent.splittingConfig, fixedDelaySeconds: e.target.valueAsNumber,
-                        } })} />
+                        onChange={event => updateSplitting({
+                          fixedDelaySeconds: event.target.valueAsNumber,
+                        })}
+                      />
                       <FieldError text={errors.delay} />
                     </label>
-                  </div>
+                  )}
+                  {agent.splittingConfig.delayMode === 'random' && (
+                    <div className="flex flex-col gap-2">
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <label className={labelClass}>
+                          От, сек
+                          <Input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={Number.isNaN(agent.splittingConfig.randomMinSeconds)
+                              ? '' : agent.splittingConfig.randomMinSeconds}
+                            onChange={event => updateSplitting({
+                              randomMinSeconds: event.target.valueAsNumber,
+                            })}
+                          />
+                          <FieldError text={errors.randomMin} />
+                        </label>
+                        <label className={labelClass}>
+                          До, сек
+                          <Input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={Number.isNaN(agent.splittingConfig.randomMaxSeconds)
+                              ? '' : agent.splittingConfig.randomMaxSeconds}
+                            onChange={event => updateSplitting({
+                              randomMaxSeconds: event.target.valueAsNumber,
+                            })}
+                          />
+                          <FieldError text={errors.randomMax} />
+                        </label>
+                      </div>
+                      <FieldError text={errors.delayRange} />
+                    </div>
+                  )}
                   {agent.splittingConfig.delimiter === 'custom' && (
                     <label className={labelClass}>
                       Свой разделитель
-                      <Input value={agent.splittingConfig.customDelimiter || ''} onChange={e => setAgent({
-                        ...agent, splittingConfig: { ...agent.splittingConfig, customDelimiter: e.target.value },
-                      })} />
+                      <Input
+                        value={agent.splittingConfig.customDelimiter || ''}
+                        onChange={event => updateSplitting({
+                          customDelimiter: event.target.value,
+                        })}
+                      />
                       <FieldError text={errors.delimiter} />
                     </label>
                   )}
@@ -349,22 +523,92 @@ export function AgentForm({ agentId }: { agentId?: string }) {
                 <Switch
                   aria-label="Пауза при ответе оператора"
                   pressed={agent.pauseConfig.userIntervention}
-                  onPressedChange={userIntervention => setAgent({
-                    ...agent, pauseConfig: { ...agent.pauseConfig, userIntervention },
-                  })} />
+                  onPressedChange={userIntervention => updatePause({ userIntervention })}
+                />
               </div>
               {agent.pauseConfig.userIntervention && (
-                <label className={`${labelClass} max-w-[280px]`}>
-                  Снять паузу автоматически через, ч
-                  <Input type="number" min="0"
-                    value={Number.isNaN(agent.pauseConfig.autoResumeHours) ? '' : agent.pauseConfig.autoResumeHours}
-                    onChange={e => setAgent({ ...agent, pauseConfig: {
-                      ...agent.pauseConfig, autoResumeHours: e.target.valueAsNumber,
-                    } })} />
-                  <span className={hintClass}>0 — только вручную</span>
-                  <FieldError text={errors.resume} />
-                </label>
+                <>
+                  <label className={`${labelClass} max-w-[280px]`}>
+                    Снять паузу автоматически через, ч
+                    <Input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={Number.isNaN(agent.pauseConfig.autoResumeHours)
+                        ? '' : agent.pauseConfig.autoResumeHours}
+                      onChange={event => updatePause({
+                        autoResumeHours: event.target.valueAsNumber,
+                      })}
+                    />
+                    <span className={hintClass}>0 — только вручную</span>
+                    <FieldError text={errors.resume} />
+                  </label>
+                  <div className={switchContainer}>
+                    <span
+                      id="ignore-first-operator"
+                      className="text-[13px] font-semibold text-tertiary"
+                    >
+                      Не ставить паузу на первое сообщение оператора
+                    </span>
+                    <Switch
+                      aria-labelledby="ignore-first-operator"
+                      pressed={agent.pauseConfig.ignoreFirstMessage}
+                      onPressedChange={ignoreFirstMessage => updatePause({ ignoreFirstMessage })}
+                    />
+                  </div>
+                  <label className={labelClass}>
+                    Фразы-исключения
+                    <TagInput
+                      value={agent.pauseConfig.exemptionPhrases}
+                      onChange={exemptionPhrases => updatePause({ exemptionPhrases })}
+                      label="Фразы-исключения"
+                    />
+                  </label>
+                </>
               )}
+            </Card>
+            <Card className="flex flex-col gap-[18px]">
+              <h2 className={headingClass}>Ключевые фразы</h2>
+              <label className={labelClass}>
+                Стоп-фразы клиента
+                <span className={hintClass}>Ставят ИИ на паузу</span>
+                <TagInput
+                  value={agent.keywordConfig.stopPhrases}
+                  onChange={stopPhrases => updateKeywords({ stopPhrases })}
+                  label="Стоп-фразы клиента"
+                />
+              </label>
+              <label className={labelClass}>
+                Фразы возобновления для оператора
+                <span className={hintClass}>Снимают паузу</span>
+                <TagInput
+                  value={agent.keywordConfig.resumePhrases}
+                  onChange={resumePhrases => updateKeywords({ resumePhrases })}
+                  label="Фразы возобновления для оператора"
+                />
+              </label>
+            </Card>
+            <Card className="flex flex-col gap-[18px]">
+              <h2 className={headingClass}>Часовой пояс</h2>
+              <label className={`${labelClass} max-w-[480px]`}>
+                Часовой пояс
+                <Select
+                  value={agent.timezone}
+                  onChange={event => setAgent(current => ({
+                    ...current,
+                    timezone: event.target.value,
+                  }))}
+                >
+                  {russianTimezones.map(timezone => (
+                    <option key={timezone.value} value={timezone.value}>
+                      {timezone.value} (UTC{timezone.offset})
+                    </option>
+                  ))}
+                </Select>
+                <span className={hintClass}>
+                  Для переменных {'{{current_date}}'} и {'{{current_time}}'}
+                </span>
+              </label>
             </Card>
           </div>
           <WhatsAppPanel agentId={agentId} />

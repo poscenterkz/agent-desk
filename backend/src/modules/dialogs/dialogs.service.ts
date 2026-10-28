@@ -60,11 +60,53 @@ export class DialogsService {
       throw new NotFoundException(`Dialog not found: ${dialogId}`);
     }
 
-    // Determine pause behavior from agent.pauseConfig and optional parameter
+    // Determine pause behavior from agent.pauseConfig, keywordConfig, and optional parameter
     const pauseConfig = dialog.agent?.pauseConfig as any;
-    const shouldPause = pauseAi !== undefined 
-      ? pauseAi 
-      : (pauseConfig?.userIntervention === true || pauseConfig?.user_intervention === true);
+    const keywordConfig = dialog.agent?.keywordConfig as any;
+
+    // Check if operator message contains any resumePhrases
+    const resumePhrases = (keywordConfig?.resumePhrases as string[]) || [];
+    const hasResumePhrase = resumePhrases.some(
+      (phrase) => phrase && text.toLowerCase().includes(phrase.toLowerCase().trim()),
+    );
+
+    let shouldPause = false;
+    let shouldUnpause = false;
+
+    if (hasResumePhrase) {
+      // Resume phrase in operator message removes pause and prevents pause by userIntervention
+      shouldUnpause = true;
+    } else {
+      const userIntervention = Boolean(pauseConfig?.userIntervention || pauseConfig?.user_intervention);
+      let basePause = pauseAi !== undefined ? pauseAi : userIntervention;
+
+      if (basePause) {
+        // Check ignoreFirstMessage: first operator message in dialog does not trigger pause
+        if (pauseConfig?.ignoreFirstMessage) {
+          const priorOperatorMsg = dialog.lastOperatorMessageAt
+            ? true
+            : await this.prisma.message.findFirst({
+                where: { dialogId, senderType: 'OPERATOR' },
+              });
+          if (!priorOperatorMsg) {
+            basePause = false;
+          }
+        }
+
+        // Check exemptionPhrases: case-insensitive substring containment
+        const exemptionPhrases = (pauseConfig?.exemptionPhrases as string[]) || [];
+        if (
+          basePause &&
+          exemptionPhrases.some(
+            (phrase) => phrase && text.toLowerCase().includes(phrase.toLowerCase().trim()),
+          )
+        ) {
+          basePause = false;
+        }
+      }
+
+      shouldPause = basePause;
+    }
 
     // 1. Create message from operator with status PENDING
     const message = await this.prisma.message.create({
@@ -77,16 +119,31 @@ export class DialogsService {
       },
     });
 
-    // 2. Update dialog state & cancel pending outbound jobs if pausing
+    // 2. Update dialog state & cancel pending outbound jobs if pausing / unpausing
     const now = new Date();
+    let nextIsPaused = dialog.isPaused;
+    let nextPausedAt = dialog.pausedAt;
+    let nextPauseReason = dialog.pauseReason;
+
+    if (shouldUnpause) {
+      nextIsPaused = false;
+      nextPausedAt = null;
+      nextPauseReason = null;
+      await this.queueService.cancelResumeJob(dialogId);
+    } else if (shouldPause) {
+      nextIsPaused = true;
+      nextPausedAt = now;
+      nextPauseReason = 'OPERATOR_INTERVENTION';
+    }
+
     await this.prisma.dialog.update({
       where: { id: dialogId },
       data: {
         lastMessageAt: now,
         lastOperatorMessageAt: now,
-        isPaused: shouldPause ? true : dialog.isPaused,
-        pausedAt: shouldPause ? now : dialog.pausedAt,
-        pauseReason: shouldPause ? 'OPERATOR_INTERVENTION' : dialog.pauseReason,
+        isPaused: nextIsPaused,
+        pausedAt: nextPausedAt,
+        pauseReason: nextPauseReason,
       },
     });
 
@@ -200,5 +257,27 @@ export class DialogsService {
     }
 
     return false;
+  }
+
+  async setBanStatus(dialogId: string, organizationId: string, isBanned: boolean) {
+    const dialog = await this.prisma.dialog.findFirst({
+      where: { id: dialogId, organizationId },
+    });
+
+    if (!dialog) {
+      throw new NotFoundException(`Dialog not found: ${dialogId}`);
+    }
+
+    if (isBanned) {
+      await this.prisma.outboundJob.updateMany({
+        where: { dialogId, status: 'PENDING' },
+        data: { status: 'CANCELLED' },
+      });
+    }
+
+    return this.prisma.dialog.update({
+      where: { id: dialogId },
+      data: { isBanned },
+    });
   }
 }

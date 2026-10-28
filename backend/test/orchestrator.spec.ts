@@ -13,8 +13,10 @@ import { MockWhatsAppProvider } from '../src/modules/whatsapp/providers/mock-wha
 import { PrismaService } from '../src/modules/prisma/prisma.service';
 import { CryptoService } from '../src/modules/crypto/crypto.service';
 import { DialogsService } from '../src/modules/dialogs/dialogs.service';
-import { UpdateAgentDto } from '../src/modules/agents/dto/create-agent.dto';
+import { CreateAgentDto, UpdateAgentDto, ContextConfigDto, SplittingConfigDto, PauseConfigDto, KeywordConfigDto } from '../src/modules/agents/dto/create-agent.dto';
 import { OrchestratorQueueService } from '../src/modules/orchestrator/orchestrator-queue.service';
+import { AuthService } from '../src/modules/auth/auth.service';
+import { JwtService } from '@nestjs/jwt';
 
 describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
   let cryptoService: CryptoService;
@@ -2163,6 +2165,632 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         externalMessageId: 'msg-5',
       });
       expect(savedDialog.clientName).toBe('WhatsApp User');
+    });
+  });
+
+  describe('TC-26: History Truncation (Stage 5 Item 1)', () => {
+    it('should select only SENT messages, take latest maxMessages, and feed them to LLM in chronological order', async () => {
+      // 50 SENT messages in DB
+      const messagesDb: any[] = [];
+      const baseTime = Date.now() - 100000;
+      for (let i = 1; i <= 50; i++) {
+        messagesDb.push({
+          id: `msg-${i}`,
+          dialogId: 'dialog-tc26',
+          direction: i % 2 === 1 ? 'INBOUND' : 'OUTBOUND',
+          senderType: i % 2 === 1 ? 'CLIENT' : 'AGENT',
+          content: `Message ${i}`,
+          status: 'SENT',
+          createdAt: new Date(baseTime + i * 1000),
+        });
+      }
+      // Add 2 FAILED messages and 2 PENDING messages that should be filtered out
+      messagesDb.push({
+        id: 'msg-failed',
+        dialogId: 'dialog-tc26',
+        direction: 'OUTBOUND',
+        senderType: 'AGENT',
+        content: 'Failed message',
+        status: 'FAILED',
+        createdAt: new Date(),
+      });
+      messagesDb.push({
+        id: 'msg-pending',
+        dialogId: 'dialog-tc26',
+        direction: 'OUTBOUND',
+        senderType: 'AGENT',
+        content: 'Pending message',
+        status: 'PENDING',
+        createdAt: new Date(),
+      });
+
+      let findManyArgs: any = null;
+      let llmReceivedMessages: any[] = [];
+
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-tc26',
+            organizationId: 'org-tc26',
+            systemPrompt: 'System',
+            contextConfig: { maxMessages: 30, maxAgeHours: 0 },
+            splittingConfig: { enabled: false },
+          }),
+        },
+        dialog: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'dialog-tc26',
+            clientPhone: '+79991234567',
+            clientName: 'Клиент 26',
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        message: {
+          findMany: jest.fn().mockImplementation((args) => {
+            findManyArgs = args;
+            // Filter by status === 'SENT' and dialogId
+            const filtered = messagesDb.filter(
+              (m) => m.dialogId === args.where.dialogId && m.status === args.where.status,
+            );
+            // Sort desc as requested by findMany orderBy: { createdAt: 'desc' }
+            filtered.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+            // Take requested take amount
+            const taken = filtered.slice(0, args.take);
+            return Promise.resolve(taken);
+          }),
+          create: jest.fn().mockResolvedValue({ id: 'msg-assist-26' }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        outboundJob: {
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        },
+      } as unknown as PrismaService;
+
+      const llmMock = {
+        generateReply: jest.fn().mockImplementation((orgId, messages) => {
+          llmReceivedMessages = messages;
+          return Promise.resolve('AI Reply');
+        }),
+      } as unknown as LlmService;
+
+      const bufferMock = {
+        takeBufferForProcessing: jest.fn().mockResolvedValue([
+          { messageId: 'm1', senderPhone: '+7999', text: 'Новый вопрос', timestamp: Date.now() },
+        ]),
+        commitProcessingBuffer: jest.fn().mockResolvedValue(undefined),
+        rollbackProcessingBuffer: jest.fn(),
+        acquireDialogLock: jest.fn().mockResolvedValue('token-tc26'),
+        releaseDialogLock: jest.fn().mockResolvedValue(true),
+        getBufferLength: jest.fn().mockResolvedValue(0),
+        getLastFragmentTimestamp: jest.fn().mockResolvedValue(0),
+      } as unknown as BufferService;
+
+      const whatsappMock = {
+        sendMessage: jest.fn().mockResolvedValue({ ok: true }),
+      } as unknown as WhatsAppService;
+
+      const preSendMock = {
+        validateBeforeSend: jest.fn().mockResolvedValue({ canSend: true, reason: 'VALID' }),
+      } as unknown as PreSendValidatorService;
+
+      const orchestrator = new OrchestratorService(
+        prismaMock,
+        bufferMock,
+        preSendMock,
+        splittingService,
+        llmMock,
+        whatsappMock,
+        {} as any,
+      );
+
+      await orchestrator.handleBufferJob(
+        { dialogId: 'dialog-tc26', agentId: 'agent-tc26', bufferSeconds: 0 },
+        { attemptsMade: 0, opts: { attempts: 3 } },
+      );
+
+      // Verify query params: only SENT messages, take 30, desc order
+      expect(findManyArgs.where.status).toBe('SENT');
+      expect(findManyArgs.take).toBe(30);
+      expect(findManyArgs.orderBy).toEqual({ createdAt: 'desc' });
+
+      // In LLM, first message is system prompt, followed by 30 messages in chronological order (Message 21 to Message 50)
+      expect(llmReceivedMessages.length).toBe(31);
+      expect(llmReceivedMessages[0].role).toBe('system');
+      expect(llmReceivedMessages[1].content).toBe('Message 21');
+      expect(llmReceivedMessages[30].content).toBe('Message 50');
+    });
+  });
+
+  describe('TC-27: Interruption of Outbound Parts on Client Inbound (Stage 5 Item 2)', () => {
+    it('should cancel all PENDING OutboundJobs when client sends an inbound message before buffering', async () => {
+      const cancelSpy = jest.fn().mockResolvedValue({ count: 2 });
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-tc27',
+            organizationId: 'org-tc27',
+            isActive: true,
+            bufferSeconds: 5,
+          }),
+        },
+        dialog: {
+          upsert: jest.fn().mockResolvedValue({
+            id: 'dialog-tc27',
+            organizationId: 'org-tc27',
+            agentId: 'agent-tc27',
+            isBanned: false,
+            isPaused: false,
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        outboundJob: {
+          updateMany: cancelSpy,
+        },
+        message: {
+          create: jest.fn().mockResolvedValue({ id: 'msg-tc27' }),
+        },
+        inboundDeduplication: {
+          findUnique: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({}),
+          update: jest.fn().mockResolvedValue({}),
+        },
+      } as unknown as PrismaService;
+
+      const bufferMock = {
+        appendFragment: jest.fn().mockResolvedValue(1),
+      } as unknown as BufferService;
+
+      const queueMock = {
+        registerBufferHandler: jest.fn(),
+        registerOutboundHandler: jest.fn(),
+        registerResumeHandler: jest.fn(),
+        scheduleBufferJob: jest.fn().mockResolvedValue(undefined),
+      } as unknown as OrchestratorQueueService;
+
+      const orchestrator = new OrchestratorService(
+        prismaMock,
+        bufferMock,
+        {} as any,
+        splittingService,
+        {} as any,
+        {} as any,
+        queueMock,
+      );
+
+      await orchestrator.handleInboundMessage({
+        agentId: 'agent-tc27',
+        senderPhone: '+79991234567',
+        text: 'Перебиваю бота',
+        externalMessageId: 'm-interrupt-1',
+      });
+
+      expect(cancelSpy).toHaveBeenCalledWith({
+        where: {
+          dialogId: 'dialog-tc27',
+          status: 'PENDING',
+        },
+        data: {
+          status: 'CANCELLED',
+        },
+      });
+    });
+  });
+
+  describe('TC-28: System Prompt Variable Interpolation (Stage 5 Item 3)', () => {
+    it('should substitute {{client_name}}, {{client_phone}}, {{current_date}}, {{current_time}} in timezone and keep unknown {{...}}', () => {
+      const orchestrator = new OrchestratorService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+      const template = 'Здравствуйте, {{client_name}}! Ваш номер {{client_phone}}. Сегодня {{current_date}} в {{current_time}}. Ссылка: {{unknown_link}}.';
+      const rendered = orchestrator.renderPromptVariables(
+        template,
+        'Иван',
+        '+79998887766',
+        'Europe/Moscow',
+      );
+
+      expect(rendered).toContain('Здравствуйте, Иван!');
+      expect(rendered).toContain('Ваш номер +79998887766');
+      expect(rendered).toMatch(/Сегодня \d{2}\.\d{2}\.\d{4} в \d{2}:\d{2}\./);
+      expect(rendered).toContain('Ссылка: {{unknown_link}}.');
+    });
+  });
+
+  describe('TC-29: Operator Pause: ignoreFirstMessage & exemptionPhrases (Stage 5 Item 4)', () => {
+    it('should NOT pause on first message if ignoreFirstMessage is true', async () => {
+      let isPausedInDb = false;
+      const prismaMock = {
+        dialog: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'dialog-p1',
+            organizationId: 'org-1',
+            agentId: 'agent-1',
+            clientPhone: '+7999',
+            isPaused: false,
+            lastOperatorMessageAt: null, // First message!
+            agent: {
+              pauseConfig: { userIntervention: true, ignoreFirstMessage: true, exemptionPhrases: [] },
+            },
+          }),
+          update: jest.fn().mockImplementation(({ data }) => {
+            isPausedInDb = data.isPaused;
+            return Promise.resolve({ id: 'dialog-p1', ...data });
+          }),
+        },
+        message: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: 'm-1' }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+      } as unknown as PrismaService;
+
+      const whatsappMock = { sendMessage: jest.fn().mockResolvedValue({ ok: true }) } as unknown as WhatsAppService;
+      const dialogsService = new DialogsService(prismaMock, whatsappMock, {} as any);
+
+      await dialogsService.sendOperatorMessage('dialog-p1', 'org-1', 'Привет, я оператор');
+      expect(isPausedInDb).toBe(false);
+    });
+
+    it('should NOT pause if operator text contains an exemption phrase (case-insensitive)', async () => {
+      let isPausedInDb = false;
+      const prismaMock = {
+        dialog: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'dialog-p2',
+            organizationId: 'org-1',
+            agentId: 'agent-1',
+            clientPhone: '+7999',
+            isPaused: false,
+            lastOperatorMessageAt: new Date(), // Not first message
+            agent: {
+              pauseConfig: { userIntervention: true, ignoreFirstMessage: false, exemptionPhrases: ['skip pause', 'служебное сообщение'] },
+            },
+          }),
+          update: jest.fn().mockImplementation(({ data }) => {
+            isPausedInDb = data.isPaused;
+            return Promise.resolve({ id: 'dialog-p2', ...data });
+          }),
+        },
+        message: {
+          create: jest.fn().mockResolvedValue({ id: 'm-2' }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+      } as unknown as PrismaService;
+
+      const whatsappMock = { sendMessage: jest.fn().mockResolvedValue({ ok: true }) } as unknown as WhatsAppService;
+      const dialogsService = new DialogsService(prismaMock, whatsappMock, {} as any);
+
+      await dialogsService.sendOperatorMessage('dialog-p2', 'org-1', 'Это СЛУЖЕБНОЕ СООБЩЕНИЕ для клиента');
+      expect(isPausedInDb).toBe(false);
+    });
+  });
+
+  describe('TC-30: Keyword Phrases: stopPhrases (Client) & resumePhrases (Operator) (Stage 5 Item 5)', () => {
+    it('should pause dialog with STOP_PHRASE and not reply when client message contains stopPhrase', async () => {
+      let updatedDialogData: any = null;
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-tc30',
+            organizationId: 'org-tc30',
+            isActive: true,
+            bufferSeconds: 5,
+            keywordConfig: { stopPhrases: ['стоп', 'хватит'], resumePhrases: ['продолжаем'] },
+          }),
+        },
+        dialog: {
+          upsert: jest.fn().mockResolvedValue({
+            id: 'dialog-tc30',
+            organizationId: 'org-tc30',
+            agentId: 'agent-tc30',
+            isBanned: false,
+            isPaused: false,
+          }),
+          update: jest.fn().mockImplementation(({ data }) => {
+            updatedDialogData = data;
+            return Promise.resolve({ id: 'dialog-tc30', ...data });
+          }),
+        },
+        message: {
+          create: jest.fn().mockResolvedValue({ id: 'msg-tc30' }),
+        },
+        outboundJob: {
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        },
+        inboundDeduplication: {
+          findUnique: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({}),
+          update: jest.fn().mockResolvedValue({}),
+        },
+      } as unknown as PrismaService;
+
+      const bufferMock = {
+        appendFragment: jest.fn(),
+      } as unknown as BufferService;
+
+      const orchestrator = new OrchestratorService(
+        prismaMock,
+        bufferMock,
+        {} as any,
+        splittingService,
+        {} as any,
+        {} as any,
+        {} as any,
+      );
+
+      const res = await orchestrator.handleInboundMessage({
+        agentId: 'agent-tc30',
+        senderPhone: '+79991234567',
+        text: 'Пожалуйста, СТОП, больше не пишите мне!',
+        externalMessageId: 'm-stop-1',
+      });
+
+      expect(res.status).toBe('STOP_PHRASE');
+      expect(updatedDialogData.isPaused).toBe(true);
+      expect(updatedDialogData.pauseReason).toBe('STOP_PHRASE');
+      // Buffer was NOT appended
+      expect(bufferMock.appendFragment).not.toHaveBeenCalled();
+    });
+
+    it('should unpause dialog when operator sends message containing resumePhrase', async () => {
+      let updatedDialogData: any = null;
+      const queueMock = {
+        cancelResumeJob: jest.fn().mockResolvedValue(undefined),
+      } as unknown as OrchestratorQueueService;
+
+      const prismaMock = {
+        dialog: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'dialog-tc30b',
+            organizationId: 'org-tc30',
+            agentId: 'agent-tc30',
+            clientPhone: '+7999',
+            isPaused: true,
+            pausedAt: new Date(),
+            pauseReason: 'STOP_PHRASE',
+            agent: {
+              pauseConfig: { userIntervention: true },
+              keywordConfig: { stopPhrases: ['стоп'], resumePhrases: ['возобновить', 'продолжаем'] },
+            },
+          }),
+          update: jest.fn().mockImplementation(({ data }) => {
+            updatedDialogData = data;
+            return Promise.resolve({ id: 'dialog-tc30b', ...data });
+          }),
+        },
+        message: {
+          create: jest.fn().mockResolvedValue({ id: 'm-op' }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+      } as unknown as PrismaService;
+
+      const whatsappMock = { sendMessage: jest.fn().mockResolvedValue({ ok: true }) } as unknown as WhatsAppService;
+      const dialogsService = new DialogsService(prismaMock, whatsappMock, queueMock);
+
+      await dialogsService.sendOperatorMessage('dialog-tc30b', 'org-tc30', 'Мы разобрались, продолжаем диалог');
+
+      expect(updatedDialogData.isPaused).toBe(false);
+      expect(updatedDialogData.pausedAt).toBeNull();
+      expect(updatedDialogData.pauseReason).toBeNull();
+      expect(queueMock.cancelResumeJob).toHaveBeenCalledWith('dialog-tc30b');
+    });
+  });
+
+  describe('TC-31: Dialog Ban & Inbound Blocking (Stage 5 Item 6)', () => {
+    it('should reject inbound message without saving to Message if dialog is banned', async () => {
+      const messageCreateSpy = jest.fn();
+      const prismaMock = {
+        agent: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'agent-tc31',
+            organizationId: 'org-tc31',
+            isActive: true,
+          }),
+        },
+        dialog: {
+          upsert: jest.fn().mockResolvedValue({
+            id: 'dialog-tc31',
+            isBanned: true, // Dialog is banned!
+          }),
+        },
+        message: {
+          create: messageCreateSpy,
+        },
+        inboundDeduplication: {
+          findUnique: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({}),
+          update: jest.fn().mockResolvedValue({}),
+        },
+      } as unknown as PrismaService;
+
+      const orchestrator = new OrchestratorService(prismaMock, {} as any, {} as any, splittingService, {} as any, {} as any, {} as any);
+
+      const res = await orchestrator.handleInboundMessage({
+        agentId: 'agent-tc31',
+        senderPhone: '+79991234567',
+        text: 'Привет от забаненного',
+        externalMessageId: 'm-ban-1',
+      });
+
+      expect(res.status).toBe('DIALOG_BANNED');
+      expect(messageCreateSpy).not.toHaveBeenCalled();
+    });
+
+    it('should set isBanned and cancel all PENDING OutboundJobs in setBanStatus', async () => {
+      const cancelSpy = jest.fn().mockResolvedValue({ count: 3 });
+      let savedBan = false;
+
+      const prismaMock = {
+        dialog: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'dialog-ban-test',
+            organizationId: 'org-1',
+          }),
+          update: jest.fn().mockImplementation(({ data }) => {
+            savedBan = data.isBanned;
+            return Promise.resolve({ id: 'dialog-ban-test', ...data });
+          }),
+        },
+        outboundJob: {
+          updateMany: cancelSpy,
+        },
+      } as unknown as PrismaService;
+
+      const dialogsService = new DialogsService(prismaMock, {} as any, {} as any);
+      await dialogsService.setBanStatus('dialog-ban-test', 'org-1', true);
+
+      expect(savedBan).toBe(true);
+      expect(cancelSpy).toHaveBeenCalledWith({
+        where: { dialogId: 'dialog-ban-test', status: 'PENDING' },
+        data: { status: 'CANCELLED' },
+      });
+    });
+  });
+
+  describe('TC-32: Sentence Splitting & Delay Modes (Stage 5 Item 7)', () => {
+    it('should split on . ! ? … followed by space and uppercase letter without breaking on abbreviations like т.е.', () => {
+      const text = 'Первое предложение. Второе предложение! Третье? И еще т.е. четвертое… Пятое.';
+      const parts = splittingService.splitResponse(text, {
+        enabled: true,
+        delimiter: 'sentence',
+      });
+
+      expect(parts.length).toBe(5);
+      expect(parts[0].content).toBe('Первое предложение.');
+      expect(parts[1].content).toBe('Второе предложение!');
+      expect(parts[2].content).toBe('Третье?');
+      expect(parts[3].content).toBe('И еще т.е. четвертое…');
+      expect(parts[4].content).toBe('Пятое.');
+    });
+
+    it('should compute delays in random mode uniformly between randomMinSeconds and randomMaxSeconds', () => {
+      const text = 'Часть 1.\n\nЧасть 2.\n\nЧасть 3.';
+      const parts = splittingService.splitResponse(text, {
+        enabled: true,
+        delimiter: 'double_newline',
+        delayMode: 'random',
+        randomMinSeconds: 3,
+        randomMaxSeconds: 7,
+      });
+
+      expect(parts.length).toBe(3);
+      expect(parts[0].delayMs).toBe(0);
+      expect(parts[1].delayMs).toBeGreaterThanOrEqual(3000);
+      expect(parts[1].delayMs).toBeLessThanOrEqual(7000);
+      expect(parts[2].delayMs).toBeGreaterThanOrEqual(parts[1].delayMs + 3000);
+    });
+  });
+
+  describe('TC-33: Refresh Token Lifecycle, Reuse Detection & Logout (Stage 5 Item 8)', () => {
+    it('should rotate refresh token, reject reused old tokens, and revoke chain on reuse detection', async () => {
+      const dbTokens: any[] = [];
+      const prismaMock = {
+        refreshToken: {
+          create: jest.fn().mockImplementation(({ data }) => {
+            const row = { id: `rf-${dbTokens.length + 1}`, ...data, revokedAt: null };
+            dbTokens.push(row);
+            return Promise.resolve(row);
+          }),
+          findUnique: jest.fn().mockImplementation(({ where }) => {
+            const found = dbTokens.find((r) => r.tokenHash === where.tokenHash);
+            if (!found) return Promise.resolve(null);
+            return Promise.resolve({
+              ...found,
+              user: {
+                id: found.userId,
+                email: 'test@example.com',
+                memberships: [{ organizationId: 'org-1', role: 'OWNER' }],
+              },
+            });
+          }),
+          update: jest.fn().mockImplementation(({ where, data }) => {
+            const found = dbTokens.find((r) => r.id === where.id);
+            if (found) Object.assign(found, data);
+            return Promise.resolve(found);
+          }),
+          updateMany: jest.fn().mockImplementation(({ where, data }) => {
+            let count = 0;
+            for (const r of dbTokens) {
+              if (where.userId && r.userId === where.userId) {
+                Object.assign(r, data);
+                count++;
+              }
+              if (where.tokenHash && r.tokenHash === where.tokenHash) {
+                Object.assign(r, data);
+                count++;
+              }
+            }
+            return Promise.resolve({ count });
+          }),
+        },
+      } as unknown as PrismaService;
+
+      const jwtMock = {
+        sign: jest.fn().mockReturnValue('mock-jwt-token'),
+      } as unknown as JwtService;
+
+      const authService = new AuthService(prismaMock, jwtMock);
+
+      // Helper mock res
+      let cookieToken = '';
+      const resMock = {
+        cookie: jest.fn((name, val) => { cookieToken = val; }),
+        clearCookie: jest.fn(() => { cookieToken = ''; }),
+      } as any;
+
+      // 1. Issue token via private createRefreshToken / register
+      const rawToken1 = await (authService as any).createRefreshToken('user-1');
+      resMock.cookie('refresh_token', rawToken1);
+
+      // 2. First refresh with valid token -> success, returns new accessToken and rotates
+      const refreshResult1 = await authService.refresh(rawToken1, resMock);
+      expect(refreshResult1.accessToken).toBe('mock-jwt-token');
+      const rawToken2 = cookieToken;
+      expect(rawToken2).not.toBe(rawToken1);
+
+      // Old token 1 is now revoked in DB
+      const oldTokenRecord = dbTokens.find((r) => r.replacedById !== undefined);
+      expect(oldTokenRecord.revokedAt).not.toBeNull();
+
+      // 3. Attack replay: client tries to use rawToken1 again!
+      // Reuse detection triggers: revokes entire chain and throws 401
+      await expect(authService.refresh(rawToken1, resMock)).rejects.toThrow('reuse detected');
+      // All tokens for user-1 are now revoked
+      for (const t of dbTokens) {
+        expect(t.revokedAt).not.toBeNull();
+      }
+
+      // 4. Logout revokes token
+      const rawToken3 = await (authService as any).createRefreshToken('user-1');
+      await authService.logout(rawToken3, resMock);
+      const token3Record = dbTokens[dbTokens.length - 1];
+      expect(token3Record.revokedAt).not.toBeNull();
+    });
+  });
+
+  describe('TC-34: DTO Validation & Nested Agent Config Defaults (Stage 5 Item 9)', () => {
+    it('should reject invalid values in contextConfig, splittingConfig, pauseConfig and keywordConfig', async () => {
+      const dto = plainToInstance(CreateAgentDto, {
+        name: 'Test Agent',
+        systemPrompt: 'Prompt',
+        contextConfig: { maxMessages: 150 }, // Max is 100!
+        splittingConfig: { delimiter: 'unsupported_delimiter' },
+        pauseConfig: { exemptionPhrases: ['a'.repeat(101)] }, // Max length is 100!
+      });
+
+      const errors = await validate(dto);
+      expect(errors.length).toBeGreaterThanOrEqual(1);
+
+      const validDto = plainToInstance(CreateAgentDto, {
+        name: 'Valid Agent',
+        systemPrompt: 'Prompt',
+        contextConfig: { maxMessages: 50, maxAgeHours: 24 },
+        splittingConfig: { enabled: true, delimiter: 'sentence', delayMode: 'random', randomMinSeconds: 2, randomMaxSeconds: 5 },
+        pauseConfig: { userIntervention: true, autoResumeHours: 2, ignoreFirstMessage: true, exemptionPhrases: ['skip'] },
+        keywordConfig: { stopPhrases: ['стоп'], resumePhrases: ['старт'] },
+        timezone: 'Europe/Moscow',
+      });
+
+      const validErrors = await validate(validDto);
+      expect(validErrors.length).toBe(0);
     });
   });
 });

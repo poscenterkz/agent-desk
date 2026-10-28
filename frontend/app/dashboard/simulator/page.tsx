@@ -21,6 +21,7 @@ function describe(result: InboundResponse, fragment: string): string {
     case 'PROCESSED': return result.reply || 'обработано';
     case 'DUPLICATE_IGNORED': return 'сообщение с таким ID уже обработано';
     case 'DIALOG_PAUSED': return 'диалог на паузе — ИИ не отвечает';
+    case 'DIALOG_BANNED': return 'клиент заблокирован — сообщение отброшено';
     case 'AGENT_INACTIVE': return 'агент выключен';
     case 'AGENT_NOT_FOUND': return 'агент не найден или недоступен';
   }

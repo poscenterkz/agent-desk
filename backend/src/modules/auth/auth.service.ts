@@ -3,6 +3,12 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto, LoginDto } from './dto/register.dto';
 import * as bcrypt from 'bcryptjs';
+import * as crypto from 'crypto';
+import { Response } from 'express';
+
+const REFRESH_TOKEN_COOKIE_NAME = 'refresh_token';
+const REFRESH_TOKEN_DAYS = 30;
+const REFRESH_TOKEN_MS = REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
@@ -11,7 +17,50 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
-  async register(dto: RegisterDto) {
+  private hashToken(token: string): string {
+    return crypto.createHash('sha256').update(token).digest('hex');
+  }
+
+  private generateRandomToken(): string {
+    return crypto.randomBytes(32).toString('hex');
+  }
+
+  setRefreshTokenCookie(res: Response, rawToken: string) {
+    res.cookie(REFRESH_TOKEN_COOKIE_NAME, rawToken, {
+      httpOnly: true,
+      path: '/api/auth',
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: REFRESH_TOKEN_MS,
+    });
+  }
+
+  clearRefreshTokenCookie(res: Response) {
+    res.clearCookie(REFRESH_TOKEN_COOKIE_NAME, {
+      httpOnly: true,
+      path: '/api/auth',
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    });
+  }
+
+  private async createRefreshToken(userId: string): Promise<string> {
+    const rawToken = this.generateRandomToken();
+    const tokenHash = this.hashToken(rawToken);
+    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_MS);
+
+    await this.prisma.refreshToken.create({
+      data: {
+        userId,
+        tokenHash,
+        expiresAt,
+      },
+    });
+
+    return rawToken;
+  }
+
+  async register(dto: RegisterDto, res?: Response) {
     const existing = await this.prisma.user.findUnique({
       where: { email: dto.email.toLowerCase() },
     });
@@ -60,6 +109,12 @@ export class AuthService {
 
     const accessToken = this.jwtService.sign(payload);
 
+    // Create refresh token & set cookie
+    const rawRefreshToken = await this.createRefreshToken(result.user.id);
+    if (res) {
+      this.setRefreshTokenCookie(res, rawRefreshToken);
+    }
+
     return {
       accessToken,
       user: {
@@ -71,7 +126,7 @@ export class AuthService {
     };
   }
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, res?: Response) {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email.toLowerCase() },
       include: {
@@ -104,6 +159,12 @@ export class AuthService {
 
     const accessToken = this.jwtService.sign(payload);
 
+    // Create refresh token & set cookie
+    const rawRefreshToken = await this.createRefreshToken(user.id);
+    if (res) {
+      this.setRefreshTokenCookie(res, rawRefreshToken);
+    }
+
     return {
       accessToken,
       user: {
@@ -113,6 +174,100 @@ export class AuthService {
         organizationRole: primaryMembership.role,
       },
     };
+  }
+
+  async refresh(rawRefreshToken?: string, res?: Response) {
+    if (!rawRefreshToken) {
+      throw new UnauthorizedException('Refresh token is required');
+    }
+
+    const tokenHash = this.hashToken(rawRefreshToken);
+    const tokenRecord = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash },
+      include: {
+        user: {
+          include: {
+            memberships: true,
+          },
+        },
+      },
+    });
+
+    if (!tokenRecord) {
+      if (res) {
+        this.clearRefreshTokenCookie(res);
+      }
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    // Reuse Detection: If this token was already revoked, revoke the ENTIRE chain for this user
+    if (tokenRecord.revokedAt !== null) {
+      await this.prisma.refreshToken.updateMany({
+        where: { userId: tokenRecord.userId },
+        data: { revokedAt: new Date() },
+      });
+      if (res) {
+        this.clearRefreshTokenCookie(res);
+      }
+      throw new UnauthorizedException('Refresh token has been revoked (reuse detected)');
+    }
+
+    // Check expiration
+    if (tokenRecord.expiresAt < new Date()) {
+      if (res) {
+        this.clearRefreshTokenCookie(res);
+      }
+      throw new UnauthorizedException('Refresh token expired');
+    }
+
+    // Normal Token Rotation
+    const newRawToken = this.generateRandomToken();
+    const newTokenHash = this.hashToken(newRawToken);
+    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_MS);
+
+    const newRecord = await this.prisma.refreshToken.create({
+      data: {
+        userId: tokenRecord.userId,
+        tokenHash: newTokenHash,
+        expiresAt,
+      },
+    });
+
+    await this.prisma.refreshToken.update({
+      where: { id: tokenRecord.id },
+      data: {
+        revokedAt: new Date(),
+        replacedById: newRecord.id,
+      },
+    });
+
+    if (res) {
+      this.setRefreshTokenCookie(res, newRawToken);
+    }
+
+    const primaryMembership = tokenRecord.user.memberships[0];
+    const accessToken = this.jwtService.sign({
+      sub: tokenRecord.user.id,
+      email: tokenRecord.user.email,
+      organizationId: primaryMembership?.organizationId,
+      role: primaryMembership?.role,
+    });
+
+    return { accessToken };
+  }
+
+  async logout(rawRefreshToken?: string, res?: Response) {
+    if (rawRefreshToken) {
+      const tokenHash = this.hashToken(rawRefreshToken);
+      await this.prisma.refreshToken.updateMany({
+        where: { tokenHash, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+
+    if (res) {
+      this.clearRefreshTokenCookie(res);
+    }
   }
 
   async getProfile(userId: string) {

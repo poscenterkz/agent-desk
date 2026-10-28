@@ -7,4 +7,5 @@ export * from './badge';
 export * from './card';
 export * from './status-dot';
 export * from './visually-hidden';
+export * from './tag-input';
 export * from './cn';

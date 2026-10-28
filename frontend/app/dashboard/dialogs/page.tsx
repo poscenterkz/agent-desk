@@ -23,7 +23,9 @@ function DialogsScreen() {
   const [listError, setListError] = useState('');
   const [messagesError, setMessagesError] = useState('');
   const [pauseError, setPauseError] = useState('');
+  const [banError, setBanError] = useState('');
   const [pauseBusy, setPauseBusy] = useState(false);
+  const [banBusy, setBanBusy] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [agentName, setAgentName] = useState('');
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
@@ -37,6 +39,7 @@ function DialogsScreen() {
     pauseReason: Dialog['pauseReason'];
     pausedAt: string | null;
   } | null>(null);
+  const pendingBan = useRef<{ id: string; isBanned: boolean } | null>(null);
   currentId.current = id;
   const selected = dialogs.find(dialog => dialog.id === id);
 
@@ -53,6 +56,7 @@ function DialogsScreen() {
     setMessagesLoading(Boolean(id));
     setMessagesError('');
     setPauseError('');
+    setBanError('');
     setDetailsOpen(false);
   }, [id]);
 
@@ -125,13 +129,24 @@ function DialogsScreen() {
       const pending = pendingPause.current;
       const actual = pending && result.find(dialog => dialog.id === pending.id);
       if (pending && actual?.isPaused === pending.isPaused) pendingPause.current = null;
+      const pendingBanUpdate = pendingBan.current;
+      const actualBan = pendingBanUpdate && result.find(dialog => dialog.id === pendingBanUpdate.id);
+      if (pendingBanUpdate && actualBan?.isBanned === pendingBanUpdate.isBanned) {
+        pendingBan.current = null;
+      }
       const remaining = pendingPause.current;
-      setDialogs(remaining ? result.map(dialog => dialog.id === remaining.id ? {
-        ...dialog,
-        isPaused: remaining.isPaused,
-        pauseReason: remaining.pauseReason,
-        pausedAt: remaining.pausedAt,
-      } : dialog) : result);
+      const remainingBan = pendingBan.current;
+      setDialogs(result.map(dialog => {
+        const withPause = remaining && dialog.id === remaining.id ? {
+          ...dialog,
+          isPaused: remaining.isPaused,
+          pauseReason: remaining.pauseReason,
+          pausedAt: remaining.pausedAt,
+        } : dialog;
+        return remainingBan && dialog.id === remainingBan.id
+          ? { ...withPause, isBanned: remainingBan.isBanned }
+          : withPause;
+      }));
       setListError('');
     } catch (err) {
       setListError(err instanceof Error ? err.message : 'Не удалось загрузить диалоги');
@@ -194,6 +209,35 @@ function DialogsScreen() {
       setPauseError(err instanceof Error ? err.message : 'Не удалось изменить паузу');
     } finally {
       setPauseBusy(false);
+    }
+  }
+
+  async function toggleBan() {
+    if (!selected || banBusy) return;
+    const dialog = selected;
+    const next = !dialog.isBanned;
+    const confirmation = 'ИИ и оператор перестанут получать сообщения ' +
+      'этого клиента';
+    if (next && !window.confirm(confirmation)) {
+      return;
+    }
+    pendingBan.current = { id: dialog.id, isBanned: next };
+    setBanBusy(true);
+    setBanError('');
+    setDialogs(rows => rows.map(row => row.id === dialog.id ? { ...row, isBanned: next } : row));
+    try {
+      const updated = await api.banDialog(dialog.id, next);
+      pendingBan.current = null;
+      setDialogs(rows => rows.map(row => row.id === dialog.id ? { ...row, ...updated } : row));
+      await refreshList();
+    } catch (err) {
+      pendingBan.current = null;
+      setDialogs(rows => rows.map(row =>
+        row.id === dialog.id ? { ...row, isBanned: dialog.isBanned } : row,
+      ));
+      setBanError(err instanceof Error ? err.message : 'Не удалось изменить блокировку');
+    } finally {
+      setBanBusy(false);
     }
   }
 
@@ -265,7 +309,11 @@ function DialogsScreen() {
             Нет связи с сервером
           </div>
         )}
-        {pauseError && <div role="alert" className="bg-error px-4 py-2 text-sm text-error-dark">{pauseError}</div>}
+        {(pauseError || banError) && (
+          <div role="alert" className="bg-error px-4 py-2 text-sm text-error-dark">
+            {pauseError || banError}
+          </div>
+        )}
         {selected ? (
           <ChatView dialog={selected} messages={messages} loading={messagesLoading} error={messagesError}
             onRetry={() => void refreshMessages()} onPause={() => void togglePause()} pauseBusy={pauseBusy}
@@ -291,8 +339,13 @@ function DialogsScreen() {
       {selected && (
         <aside aria-label="Карточка диалога"
           className="hidden w-[280px] shrink-0 border-l border-border bg-surface xl:block">
-          <DialogDetails dialog={selected} messageCount={messages.length}
-            autoResumeHours={selectedAgent?.pauseConfig?.autoResumeHours ?? 0} />
+          <DialogDetails
+            dialog={selected}
+            messageCount={messages.length}
+            autoResumeHours={selectedAgent?.pauseConfig?.autoResumeHours ?? 0}
+            banBusy={banBusy}
+            onToggleBan={() => void toggleBan()}
+          />
         </aside>
       )}
       {selected && detailsOpen && (
@@ -307,8 +360,13 @@ function DialogsScreen() {
                 <X size={18} aria-hidden="true" />
               </button>
             </div>
-            <DialogDetails dialog={selected} messageCount={messages.length}
-            autoResumeHours={selectedAgent?.pauseConfig?.autoResumeHours ?? 0} />
+            <DialogDetails
+              dialog={selected}
+              messageCount={messages.length}
+              autoResumeHours={selectedAgent?.pauseConfig?.autoResumeHours ?? 0}
+              banBusy={banBusy}
+              onToggleBan={() => void toggleBan()}
+            />
           </aside>
         </div>
       )}

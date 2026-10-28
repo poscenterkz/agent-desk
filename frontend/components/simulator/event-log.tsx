@@ -31,7 +31,9 @@ export function EventLog({ entries, dialogId, notice, onClear }: {
   function tone(status: LogEntry['status']) {
     if (status === 'BUFFERED') return 'info';
     if (status === 'PROCESSED') return 'accent';
-    if (status === 'AGENT_NOT_FOUND' || status === 'ERROR') return 'error';
+    if (status === 'AGENT_NOT_FOUND' || status === 'DIALOG_BANNED' || status === 'ERROR') {
+      return 'error';
+    }
     return 'warning';
   }
 

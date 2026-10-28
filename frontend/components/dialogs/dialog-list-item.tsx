@@ -40,6 +40,7 @@ export function DialogListItem({ dialog, selected, onSelect }: {
         <span className="min-w-0 flex-1 truncate text-[13px] text-tertiary">
           {last ? prefix + last.content : 'Диалог начат'}
         </span>
+        {dialog.isBanned && <Badge tone="error">Заблокирован</Badge>}
         {dialog.isPaused && <Badge tone="warning">Пауза</Badge>}
       </span>
     </button>

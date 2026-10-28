@@ -20,6 +20,11 @@ class SetPauseDto {
   isPaused: boolean;
 }
 
+class SetBanDto {
+  @IsBoolean()
+  isBanned: boolean;
+}
+
 @Controller('api/dialogs')
 @UseGuards(JwtAuthGuard, TenancyGuard)
 export class DialogsController {
@@ -57,5 +62,14 @@ export class DialogsController {
     @Body() body: SetPauseDto,
   ) {
     return this.dialogsService.setPauseStatus(dialogId, orgId, body.isPaused);
+  }
+
+  @Patch(':id/ban')
+  async setBanStatus(
+    @Param('id') dialogId: string,
+    @CurrentUser('organizationId') orgId: string,
+    @Body() body: SetBanDto,
+  ) {
+    return this.dialogsService.setBanStatus(dialogId, orgId, body.isBanned);
   }
 }

@@ -11,7 +11,10 @@ export interface SplittingOptions {
   enabled: boolean;
   delimiter?: 'paragraph' | 'double_newline' | 'line' | 'newline' | 'sentence' | 'custom' | string;
   customDelimiter?: string;
+  delayMode?: 'fixed' | 'random' | 'typing';
   fixedDelaySeconds?: number;
+  randomMinSeconds?: number;
+  randomMaxSeconds?: number;
   minDelayMs?: number;
   maxDelayMs?: number;
 }
@@ -42,7 +45,9 @@ export class SplittingService {
         splitter = /\n+/;
         break;
       case 'sentence':
-        splitter = /(?<=[.!?…])\s+/;
+        // Split on . ! ? … followed by whitespace and an uppercase Cyrillic/Latin letter
+        // Preserving punctuation with the preceding sentence
+        splitter = /(?<=[.!?…])\s+(?=[A-ZА-ЯЁ])/u;
         break;
       case 'custom':
         splitter = options.customDelimiter || /\n\s*\n/;
@@ -60,7 +65,10 @@ export class SplittingService {
       return [{ partIndex: 0, totalParts: 1, content: text.trim(), delayMs: 0 }];
     }
 
-    const fixedDelay = options.fixedDelaySeconds;
+    const delayMode = options.delayMode || 'fixed';
+    const fixedDelay = options.fixedDelaySeconds ?? 2;
+    const randomMin = options.randomMinSeconds ?? 2;
+    const randomMax = options.randomMaxSeconds ?? 5;
     const minDelay = options.minDelayMs ?? 1000;
     const maxDelay = options.maxDelayMs ?? 3000;
 
@@ -69,12 +77,21 @@ export class SplittingService {
     return rawParts.map((content, index) => {
       let delayMs = 0;
       if (index > 0) {
-        if (fixedDelay !== undefined && fixedDelay !== null && fixedDelay > 0) {
-          cumulativeDelay += fixedDelay * 1000;
-        } else {
+        let stepDelayMs = 0;
+        if (delayMode === 'random') {
+          const minSec = Math.min(randomMin, randomMax);
+          const maxSec = Math.max(randomMin, randomMax);
+          const delaySec = minSec + Math.random() * (maxSec - minSec);
+          stepDelayMs = Math.round(delaySec * 1000);
+        } else if (delayMode === 'typing') {
           const charBased = Math.min(content.length * 30, maxDelay);
-          cumulativeDelay += Math.max(minDelay, charBased);
+          stepDelayMs = Math.max(minDelay, charBased);
+        } else {
+          // fixed
+          stepDelayMs = Math.max(0, fixedDelay) * 1000;
         }
+
+        cumulativeDelay += stepDelayMs;
         delayMs = cumulativeDelay;
       }
 

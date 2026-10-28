@@ -1,5 +1,5 @@
 export type WhatsAppStatus = 'CONNECTED' | 'QR_READY' | 'DISCONNECTED' | 'BLOCKED';
-export type PauseReason = 'OPERATOR_INTERVENTION' | 'MANUAL_OPERATOR' | null;
+export type PauseReason = 'OPERATOR_INTERVENTION' | 'MANUAL_OPERATOR' | 'STOP_PHRASE' | null;
 export type MessageStatus = 'PENDING' | 'SENT' | 'FAILED';
 
 export interface User {
@@ -20,13 +20,24 @@ export interface AgentInput {
   model: string;
   temperature: number;
   bufferSeconds: number;
+  contextConfig: { maxMessages: number; maxAgeHours: number };
   splittingConfig: {
     enabled: boolean;
-    delimiter: 'double_newline' | 'newline' | 'custom';
+    delimiter: 'double_newline' | 'newline' | 'sentence' | 'custom';
+    delayMode: 'fixed' | 'random' | 'typing';
     fixedDelaySeconds: number;
+    randomMinSeconds: number;
+    randomMaxSeconds: number;
     customDelimiter?: string;
   };
-  pauseConfig: { userIntervention: boolean; autoResumeHours: number };
+  pauseConfig: {
+    userIntervention: boolean;
+    autoResumeHours: number;
+    ignoreFirstMessage: boolean;
+    exemptionPhrases: string[];
+  };
+  keywordConfig: { stopPhrases: string[]; resumePhrases: string[] };
+  timezone: string;
 }
 
 export interface Agent extends AgentInput {
@@ -59,6 +70,7 @@ export interface Dialog {
   agentId: string;
   clientName: string | null;
   clientPhone: string;
+  isBanned: boolean;
   isPaused: boolean;
   pauseReason: PauseReason;
   pausedAt: string | null;
@@ -84,6 +96,7 @@ export interface InboundResponse {
     | 'PROCESSED'
     | 'DUPLICATE_IGNORED'
     | 'DIALOG_PAUSED'
+    | 'DIALOG_BANNED'
     | 'AGENT_INACTIVE'
     | 'AGENT_NOT_FOUND';
   dialogId?: string;

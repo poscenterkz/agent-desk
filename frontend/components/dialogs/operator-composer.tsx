@@ -4,16 +4,17 @@ import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Send } from 'lucide-react';
 import { Button, Textarea } from '@/components/ui';
 
-export function OperatorComposer({ onSend, pauseOnSend }: {
+export function OperatorComposer({ onSend, pauseOnSend, disabled = false }: {
   onSend: (text: string) => Promise<void>;
   pauseOnSend: boolean;
+  disabled?: boolean;
 }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   async function send() {
-    if (!text.trim() || busy) return;
+    if (disabled || !text.trim() || busy) return;
     setBusy(true);
     setError('');
     try {
@@ -45,15 +46,17 @@ export function OperatorComposer({ onSend, pauseOnSend }: {
         <label className="min-w-0 flex-1">
           <span className="sr-only">Ответ оператора</span>
           <Textarea rows={2} placeholder="Ответить клиенту от имени оператора"
-            value={text} disabled={busy}
+            value={text} disabled={busy || disabled}
             onChange={event => setText(event.target.value)} onKeyDown={keyDown} />
         </label>
-        <Button type="submit" aria-label="Отправить" disabled={busy || !text.trim()}>
+        <Button type="submit" aria-label="Отправить" disabled={disabled || busy || !text.trim()}>
           <Send size={18} aria-hidden="true" />
         </Button>
       </div>
       <p className="text-xs text-secondary">
-        {pauseOnSend
+        {disabled
+          ? 'Клиент заблокирован — отправка недоступна'
+          : pauseOnSend
           ? 'Ваше сообщение поставит ИИ на паузу ' +
             'и отменит его запланированные ответы'
           : 'Сообщение отправится клиенту от имени оператора'}
