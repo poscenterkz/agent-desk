@@ -10,7 +10,8 @@ import { DialogListItem } from './dialog-list-item';
 type DialogFilter = 'all' | 'paused' | 'banned';
 
 export function DialogList({
-  dialogs, selectedId, onSelect, agentId, agentName, onClearAgent, loading, error, onRetry,
+  dialogs, selectedId, onSelect, agentId, agentName, onClearAgent,
+  loading, error, onRetry, initialFilter = 'all',
 }: {
   dialogs: Dialog[];
   selectedId: string | null;
@@ -21,9 +22,10 @@ export function DialogList({
   loading: boolean;
   error: string;
   onRetry: () => void;
+  initialFilter?: DialogFilter;
 }) {
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<DialogFilter>('all');
+  const [filter, setFilter] = useState<DialogFilter>(initialFilter);
   const normalized = query.trim().toLocaleLowerCase('ru');
   const filtered = dialogs.filter(dialog => {
     const matches = `${dialog.clientName || ''} ${dialog.clientPhone}`.toLocaleLowerCase('ru').includes(normalized);

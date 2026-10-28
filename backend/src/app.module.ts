@@ -11,6 +11,7 @@ import { OrchestratorModule } from './modules/orchestrator/orchestrator.module';
 import { DialogsModule } from './modules/dialogs/dialogs.module';
 import { MockModule } from './modules/mock/mock.module';
 import { FunctionsModule } from './modules/functions/functions.module';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { FunctionsModule } from './modules/functions/functions.module';
     DialogsModule,
     MockModule,
     FunctionsModule,
+    AnalyticsModule,
   ],
 })
 export class AppModule {}

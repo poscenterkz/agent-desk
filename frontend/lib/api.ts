@@ -3,6 +3,8 @@ import type {
   AgentFunction,
   AgentFunctionInput,
   AgentInput,
+  AnalyticsParams,
+  AnalyticsSummary,
   AuthResponse,
   Dialog,
   FunctionCall,
@@ -203,4 +205,15 @@ export const api = {
   functionCalls: (dialogId: string) => request<FunctionCall[]>(
     `/api/dialogs/${encodeURIComponent(dialogId)}/function-calls`,
   ),
+  analyticsSummary: (params: AnalyticsParams = {}) => {
+    const query = new URLSearchParams();
+    if (params.from) query.set('from', params.from);
+    if (params.to) query.set('to', params.to);
+    if (params.agentId) query.set('agentId', params.agentId);
+    if (params.tz) query.set('tz', params.tz);
+    const qs = query.toString();
+    return request<AnalyticsSummary>(
+      `/api/analytics/summary${qs ? `?${qs}` : ''}`,
+    );
+  },
 };

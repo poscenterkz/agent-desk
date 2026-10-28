@@ -170,6 +170,7 @@ model Dialog {
 
   @@unique([organizationId, agentId, externalChatId])
   @@unique([agentId, clientPhone])
+  @@index([organizationId, createdAt])
   @@map("dialogs")
 }
 
@@ -185,6 +186,7 @@ model Message {
 
   dialog      Dialog           @relation(fields: [dialogId], references: [id], onDelete: Cascade)
 
+  @@index([dialogId, createdAt])
   @@map("messages")
 }
 

@@ -153,3 +153,74 @@ export interface InboundResponse {
   pauseReason?: PauseReason;
   reply?: string;
 }
+
+export interface AnalyticsRange {
+  from: string;
+  to: string;
+  tz: string;
+}
+
+export interface AnalyticsPausedNow {
+  OPERATOR_INTERVENTION: number;
+  MANUAL_OPERATOR: number;
+  STOP_PHRASE: number;
+  FUNCTION: number;
+}
+
+export interface AnalyticsTotals {
+  dialogsNew: number;
+  dialogsActive: number;
+  dialogsWithOperator: number;
+  messagesInbound: number;
+  messagesAi: number;
+  messagesOperator: number;
+  messagesFailed: number;
+  tokens: number;
+  functionCalls: number;
+  functionCallsFailed: number;
+  pausedNow: AnalyticsPausedNow;
+}
+
+export interface AnalyticsDaily {
+  date: string;
+  dialogsNew: number;
+  messagesInbound: number;
+  messagesAi: number;
+  messagesOperator: number;
+  tokens: number;
+  functionCalls: number;
+}
+
+export interface AnalyticsByAgent {
+  agentId: string;
+  agentName: string;
+  dialogsActive: number;
+  messagesAi: number;
+  tokens: number;
+  functionCalls: number;
+  functionCallsFailed: number;
+}
+
+export interface AnalyticsFunction {
+  name: string;
+  calls: number;
+  ok: number;
+  errors: number;
+  invalidArgs: number;
+  avgDurationMs: number;
+}
+
+export interface AnalyticsSummary {
+  range: AnalyticsRange;
+  totals: AnalyticsTotals;
+  daily: AnalyticsDaily[];
+  byAgent: AnalyticsByAgent[];
+  functions: AnalyticsFunction[];
+}
+
+export interface AnalyticsParams {
+  from?: string;
+  to?: string;
+  agentId?: string;
+  tz?: string;
+}

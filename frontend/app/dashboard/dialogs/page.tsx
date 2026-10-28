@@ -16,6 +16,7 @@ function DialogsScreen() {
   const search = useSearchParams();
   const id = search.get('id');
   const agentId = search.get('agentId');
+  const filterParam = search.get('filter') as 'all' | 'paused' | 'banned' | null;
   const [dialogs, setDialogs] = useState<Dialog[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [functionCalls, setFunctionCalls] = useState<FunctionCall[]>([]);
@@ -327,9 +328,18 @@ function DialogsScreen() {
             Нет связи с сервером
           </div>
         )}
-        <DialogList dialogs={filteredDialogs} selectedId={id} onSelect={value => replaceParam('id', value)}
-          agentId={agentId} agentName={agentName} onClearAgent={() => replaceParam('agentId', null)}
-          loading={listLoading} error={listError} onRetry={() => void refreshList()} />
+        <DialogList
+          dialogs={filteredDialogs}
+          selectedId={id}
+          onSelect={value => replaceParam('id', value)}
+          agentId={agentId}
+          agentName={agentName}
+          onClearAgent={() => replaceParam('agentId', null)}
+          loading={listLoading}
+          error={listError}
+          onRetry={() => void refreshList()}
+          initialFilter={filterParam || 'all'}
+        />
       </div>
       <div className={`${id ? 'flex' : 'hidden md:flex'} min-h-0 min-w-0 flex-1 flex-col`}>
         {(listError || messagesError) && (dialogs.length > 0 || messages.length > 0) && (
