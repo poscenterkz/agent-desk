@@ -16,6 +16,7 @@ import { LlmError, llmErrorMessage } from '../llm/llm-error';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { InboundMessageBus } from '../whatsapp/inbound-message.bus';
 import { normalizePhone } from '../../common/utils/phone';
+import { assertSafeUrl, isPrivateOrLoopbackIp as checkPrivateIp } from '../../common/net/safe-url';
 import {
   OrchestratorQueueService,
   BufferJobPayload,
@@ -1019,6 +1020,17 @@ export class OrchestratorService implements OnModuleInit {
     let lastInboundClientMessageId: string | null = null;
     let callIndexInTurn = 0;
 
+    const isLiveLlm = typeof this.llmService?.getMode === 'function' ? this.llmService.getMode() === 'live' : false;
+    if (isLiveLlm && !agent.llmCredentialId) {
+      const errMsg = 'Не подключён ключ ИИ: добавьте его в разделе «Провайдеры ИИ»';
+      this.logger.warn(`Agent ${agent.id} has no LLM credential configured in live mode`);
+      await this.prisma.dialog.update({
+        where: { id: dialogId },
+        data: { lastError: errMsg, lastErrorAt: new Date() },
+      });
+      throw new LlmError('provider_unavailable', errMsg, false);
+    }
+
     // Tool execution loop up to toolCallsLimit (Stage 6 Item 4)
     while (iteration < toolCallsLimit) {
       iteration++;
@@ -1028,6 +1040,7 @@ export class OrchestratorService implements OnModuleInit {
         model: agent.model,
         temperature: agent.temperature,
         tools: tools.length > 0 ? tools : undefined,
+        agent,
       });
 
       const replyContent = llmResult.content;
@@ -1598,49 +1611,7 @@ export class OrchestratorService implements OnModuleInit {
   }
 
   private isPrivateOrLoopbackIp(ip: string): boolean {
-    let normalized = ip.toLowerCase().trim();
-
-    // IPv4-mapped IPv6 normalization (::ffff:a.b.c.d or ::ffff:hex1:hex2)
-    if (normalized.startsWith('::ffff:')) {
-      const rest = normalized.slice(7);
-      if (rest.includes('.')) {
-        normalized = rest;
-      } else {
-        const hexParts = rest.split(':');
-        if (hexParts.length === 2) {
-          const g1 = parseInt(hexParts[0], 16);
-          const g2 = parseInt(hexParts[1], 16);
-          if (!isNaN(g1) && !isNaN(g2)) {
-            normalized = [
-              (g1 >> 8) & 0xff,
-              g1 & 0xff,
-              (g2 >> 8) & 0xff,
-              g2 & 0xff,
-            ].join('.');
-          }
-        }
-      }
-    }
-
-    if (normalized.includes('.')) {
-      const parts = normalized.split('.').map(Number);
-      if (parts.length === 4 && parts.every((n) => !isNaN(n) && n >= 0 && n <= 255)) {
-        const [a, b] = parts;
-        if (a === 127) return true; // 127.0.0.0/8 (loopback)
-        if (a === 10) return true;  // 10.0.0.0/8 (private)
-        if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 (private)
-        if (a === 192 && b === 168) return true; // 192.168.0.0/16 (private)
-        if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local)
-        if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (Carrier-grade NAT)
-        if (a === 0) return true;   // 0.0.0.0/8
-      }
-    }
-
-    if (normalized === '::1' || normalized === '::') return true;
-    if (normalized.startsWith('fc') || normalized.startsWith('fd')) return true; // fc00::/7 (unique local)
-    if (normalized.startsWith('fe80')) return true; // fe80::/10 (link-local)
-
-    return false;
+    return checkPrivateIp(ip);
   }
 
   async generateDraft(dialogId: string, agentId: string): Promise<string> {
@@ -1837,6 +1808,7 @@ export class OrchestratorService implements OnModuleInit {
             {
               model: agent.model || 'openai/gpt-4o-mini',
               temperature: agent.temperature ?? 0.5,
+              agent,
             },
           );
         } catch (err: any) {

@@ -33,6 +33,9 @@ export function llmErrorMessage(err: any): string {
       case 'unavailable':
         return 'Провайдер ИИ недоступен';
       case 'provider_unavailable':
+        if (err.message && err.message.startsWith('Не подключён ключ ИИ')) {
+          return err.message;
+        }
         return 'Модель недоступна: не задан ключ провайдера';
       case 'bad_request': {
         const details = err.message ? `: ${err.message.slice(0, 200)}` : '';

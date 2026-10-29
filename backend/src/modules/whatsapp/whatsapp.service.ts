@@ -114,6 +114,7 @@ export class WhatsAppService {
     connectedAt?: string;
     lastError?: string | null;
     aiDemoBlocked?: boolean;
+    aiKeyMissing?: boolean;
   }> {
     const conn = await this.prisma.whatsAppConnection.findFirst({
       where: { organizationId, agentId },
@@ -145,6 +146,15 @@ export class WhatsAppService {
     const isMockLlm = typeof this.llmService?.getMode === 'function' ? this.llmService.getMode() === 'mock' : false;
     const aiDemoBlocked = !!(isMockLlm && conn.providerType === 'BAILEYS');
 
+    let aiKeyMissing = false;
+    if (!isMockLlm) {
+      const agent = await this.prisma.agent.findFirst({
+        where: { id: agentId, organizationId },
+        include: { llmCredential: true },
+      });
+      aiKeyMissing = !agent?.llmCredentialId || agent.llmCredential?.status === 'invalid';
+    }
+
     return {
       connectionId: conn.id,
       providerType: conn.providerType,
@@ -154,6 +164,7 @@ export class WhatsAppService {
       connectedAt: conn.connectedAt ? conn.connectedAt.toISOString() : undefined,
       lastError: conn.lastError ?? null,
       aiDemoBlocked,
+      aiKeyMissing,
     };
   }
 

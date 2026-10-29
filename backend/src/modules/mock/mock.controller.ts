@@ -8,10 +8,13 @@ import {
   UseGuards,
   NotFoundException,
   ConflictException,
+  BadRequestException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { OrchestratorService } from '../orchestrator/orchestrator.service';
+import { LlmService } from '../llm/llm.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { TenancyGuard } from '../../common/guards/tenancy.guard';
 import { CurrentOrgId } from '../../common/decorators/current-user.decorator';
@@ -47,6 +50,7 @@ export class MockController {
     private readonly orchestrator: OrchestratorService,
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
+    @Optional() private readonly llmService?: LlmService,
   ) {}
 
   @Post('inbound-message')
@@ -69,6 +73,10 @@ export class MockController {
 
     if (!agent) {
       throw new NotFoundException(`Agent with ID ${body.agentId} not found in this organization`);
+    }
+
+    if (this.llmService?.getMode() === 'live' && !agent.llmCredentialId) {
+      throw new BadRequestException('Не подключён ключ ИИ: добавьте его в разделе «Провайдеры ИИ»');
     }
 
     const externalMessageId = body.messageId || `mock_${Date.now()}_${Math.random().toString(36).substring(7)}`;

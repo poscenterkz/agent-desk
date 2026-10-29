@@ -161,6 +161,7 @@ export interface AgentInput {
   name: string;
   isActive: boolean;
   systemPrompt: string;
+  llmCredentialId: string | null;
   model: string;
   temperature: number;
   bufferSeconds: number;
@@ -245,6 +246,7 @@ export interface Agent extends AgentInput {
   organizationId: string;
   createdAt: string;
   updatedAt: string;
+  llmCredential?: AgentLlmCredential | null;
 }
 
 export interface WhatsAppConnection {
@@ -256,6 +258,7 @@ export interface WhatsAppConnection {
   connectedAt?: string | null;
   lastError?: string | null;
   aiDemoBlocked?: boolean;
+  aiKeyMissing?: boolean;
 }
 
 export interface Message {
@@ -494,19 +497,74 @@ export interface CampaignPreviewItem {
   error?: string;
 }
 
-export type LlmProvider = 'openai' | 'anthropic' | 'openrouter';
-export type LlmTier = 'fast' | 'smart';
+export type LlmCredentialStatus = 'unchecked' | 'ok' | 'invalid' | 'error';
 
-export interface LlmModelItem {
-  id: string;
+export interface LlmProviderExtraField {
+  key: string;
   label: string;
-  provider: LlmProvider;
-  tier: LlmTier;
-  available: boolean;
+  required: boolean;
+  placeholder: string;
 }
 
-export interface LlmModelsResponse {
+export interface LlmProviderDefinition {
+  id: string;
+  label: string;
+  kind: string;
+  docsUrl: string;
+  needsBaseUrl: boolean;
+  extraFields: LlmProviderExtraField[];
+  suggestedModels: string[];
+  supportsTools: boolean;
+}
+
+export interface LlmProviderCatalog {
   mode: 'mock' | 'live';
-  models: LlmModelItem[];
+  providers: LlmProviderDefinition[];
+}
+
+export interface LlmCredential {
+  id: string;
+  provider: string;
+  label: string;
+  baseUrl?: string | null;
+  keyLast4: string;
+  extra: Record<string, string>;
+  status: LlmCredentialStatus;
+  lastError?: string | null;
+  lastCheckedAt?: string | null;
+  createdAt: string;
+  agentsCount: number;
+}
+
+export interface LlmCredentialInput {
+  provider: string;
+  apiKey: string;
+  label?: string;
+  baseUrl?: string;
+  extra?: Record<string, string>;
+}
+
+export interface LlmCredentialUpdateInput {
+  apiKey?: string;
+  label?: string;
+  baseUrl?: string;
+  extra?: Record<string, string>;
+}
+
+export interface LlmCredentialModel {
+  id: string;
+  label: string;
+}
+
+export interface LlmCredentialModels {
+  source: 'provider' | 'suggested';
+  models: LlmCredentialModel[];
+}
+
+export interface AgentLlmCredential {
+  id: string;
+  label: string;
+  provider: string;
+  status: LlmCredentialStatus;
 }
 

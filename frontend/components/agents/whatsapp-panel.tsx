@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Check, Copy } from 'lucide-react';
 import { Badge, Button, Card, ConfirmDialog, Input, StatusDot } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -467,6 +468,15 @@ export function WhatsAppPanel({
           >
             Отключить
           </Button>
+        )}
+
+        {connection?.aiKeyMissing && status === 'CONNECTED' && (
+          <div role="status" className="rounded-control bg-warning p-3 text-xs leading-relaxed text-warning-dark">
+            <p>Агент не отвечает клиентам: не выбран рабочий ключ ИИ.</p>
+            <Link href="#agent-llm-configuration" className="mt-1 inline-block font-bold underline">
+              Выбрать ключ
+            </Link>
+          </div>
         )}
 
         {connection?.aiDemoBlocked && status === 'CONNECTED' && (

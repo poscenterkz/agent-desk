@@ -7,6 +7,9 @@ import { AnthropicLlmProvider } from './providers/anthropic-llm.provider';
 import { MockLlmProvider } from './providers/mock-llm.provider';
 import { OpenAiLlmProvider } from './providers/openai-llm.provider';
 import { OpenRouterLlmProvider } from './providers/openrouter-llm.provider';
+import { PrismaService } from '../prisma/prisma.service';
+import { CryptoService } from '../crypto/crypto.service';
+import { getProviderCatalogEntry } from './provider-catalog';
 
 export class LlmConcurrencyLimitException extends Error {
   readonly code = 'CONCURRENCY_LIMIT';
@@ -16,11 +19,24 @@ export class LlmConcurrencyLimitException extends Error {
   }
 }
 
+export interface ExtendedGenerateOptions extends LlmOptions {
+  agent?: any;
+  agentId?: string;
+  llmCredentialId?: string | null;
+  credential?: any;
+  apiKey?: string;
+  baseUrl?: string;
+  provider?: string;
+  extra?: Record<string, any>;
+  extraHeaders?: Record<string, string>;
+}
+
 @Injectable()
 export class LlmService {
   private readonly logger = new Logger(LlmService.name);
   private readonly mode: 'mock' | 'live';
   private activeCallsPerOrg: Map<string, number> = new Map();
+  private warnedToolsPerProvider = new Set<string>();
 
   constructor(
     private readonly config: ConfigService,
@@ -28,22 +44,14 @@ export class LlmService {
     private readonly openAiProvider: OpenAiLlmProvider,
     @Optional() private readonly anthropicProvider?: AnthropicLlmProvider,
     @Optional() private readonly openRouterProvider?: OpenRouterLlmProvider,
+    @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly cryptoService?: CryptoService,
   ) {
     const providerSetting = (this.config.get<string>('LLM_PROVIDER', 'mock') || 'mock').toLowerCase();
 
     if (providerSetting === 'live' || providerSetting === 'openai') {
       this.mode = 'live';
-
-      const hasOpenAi = !!this.config.get<string>('OPENAI_API_KEY');
-      const hasAnthropic = !!this.config.get<string>('ANTHROPIC_API_KEY');
-      const hasOpenRouter = !!this.config.get<string>('OPENROUTER_API_KEY');
-
-      if (!hasOpenAi && !hasAnthropic && !hasOpenRouter) {
-        throw new Error(
-          'LLM_PROVIDER is set to "live" (or "openai"), but no API keys configured (OPENAI_API_KEY, ANTHROPIC_API_KEY, OPENROUTER_API_KEY). At least one key is required.',
-        );
-      }
-      this.logger.log(`LlmService initialized in LIVE mode (configured: OpenAI=${hasOpenAi}, Anthropic=${hasAnthropic}, OpenRouter=${hasOpenRouter})`);
+      this.logger.log('LlmService initialized in LIVE mode (tenant-provided credentials)');
     } else {
       this.mode = 'mock';
       this.logger.log('LlmService initialized with MockLlmProvider (MOCK mode)');
@@ -54,19 +62,16 @@ export class LlmService {
     if (this.mode === 'mock') {
       return true;
     }
-    switch (provider) {
-      case 'openai':
-        return !!this.config.get<string>('OPENAI_API_KEY');
-      case 'anthropic':
-        return !!this.config.get<string>('ANTHROPIC_API_KEY');
-      case 'openrouter':
-        return !!this.config.get<string>('OPENROUTER_API_KEY');
-      default:
-        return false;
-    }
+    return true;
   }
 
   getModelsCatalog() {
+    if (this.mode === 'live') {
+      return {
+        mode: this.mode,
+        models: [],
+      };
+    }
     return {
       mode: this.mode,
       models: LLM_MODELS.map((m) => ({
@@ -74,7 +79,7 @@ export class LlmService {
         label: m.label,
         provider: m.provider,
         tier: m.tier,
-        available: this.isProviderAvailable(m.provider),
+        available: true,
       })),
     };
   }
@@ -86,7 +91,7 @@ export class LlmService {
   async generateReply(
     organizationId: string,
     messages: LlmMessage[],
-    options?: LlmOptions,
+    options?: ExtendedGenerateOptions,
   ): Promise<LlmResult> {
     const maxConcurrency = Number(this.config.get<number>('MAX_CONCURRENT_LLM_PER_ORG', 5)) || 5;
     const current = this.activeCallsPerOrg.get(organizationId) || 0;
@@ -108,6 +113,7 @@ export class LlmService {
     const startTime = Date.now();
     let selectedProviderName = 'mock';
     let selectedModel = options?.model || 'gpt-4o-mini';
+    let targetCredentialId: string | null = null;
 
     try {
       timer = setTimeout(() => {
@@ -129,41 +135,104 @@ export class LlmService {
       });
 
       let targetProvider: ILlmProvider;
+      let effectiveOptions: ExtendedGenerateOptions = { ...options };
 
       if (this.mode === 'mock') {
         targetProvider = this.mockProvider;
         selectedProviderName = 'mock';
       } else {
-        // LIVE mode: pick provider by agent model
-        const resolved = resolveModel(options?.model);
-        if (!resolved) {
-          throw new LlmError('bad_request', `Неизвестная модель: ${options?.model}`, false);
+        // LIVE mode: pick credential for tenant
+        let credential = options?.credential;
+
+        if (!credential) {
+          let credentialId = options?.llmCredentialId ?? options?.agent?.llmCredentialId;
+
+          if (!credentialId && options?.agentId && this.prisma) {
+            const ag = await this.prisma.agent.findFirst({
+              where: { id: options.agentId, organizationId },
+            });
+            credentialId = ag?.llmCredentialId;
+          }
+
+          if (!credentialId) {
+            throw new LlmError(
+              'provider_unavailable',
+              'Не подключён ключ ИИ: добавьте его в разделе «Провайдеры ИИ»',
+              false,
+            );
+          }
+
+          targetCredentialId = credentialId;
+
+          if (this.prisma) {
+            credential = await this.prisma.llmCredential.findFirst({
+              where: { id: credentialId, organizationId },
+            });
+          }
         }
 
-        selectedProviderName = resolved.provider;
-        selectedModel = resolved.providerModel;
-
-        if (!this.isProviderAvailable(resolved.provider)) {
+        if (!credential) {
           throw new LlmError(
             'provider_unavailable',
-            `Модель недоступна: не задан ключ провайдера ${resolved.provider.toUpperCase()}`,
+            'Не подключён ключ ИИ: добавьте его в разделе «Провайдеры ИИ»',
             false,
           );
         }
 
-        if (resolved.provider === 'openai') {
-          targetProvider = this.openAiProvider;
-        } else if (resolved.provider === 'anthropic') {
+        targetCredentialId = credential.id;
+        selectedProviderName = credential.provider;
+
+        const catalogEntry = getProviderCatalogEntry(credential.provider);
+
+        let plainApiKey = options?.apiKey;
+        if (!plainApiKey && credential.encryptedKey && this.cryptoService) {
+          plainApiKey = this.cryptoService.decrypt(credential.encryptedKey);
+        }
+
+        if (!plainApiKey && !options?.apiKey) {
+          throw new LlmError('auth', 'Неверный API-ключ провайдера ИИ', false);
+        }
+
+        // Strip prefix from model if prefix matches credential provider
+        let model = options?.model || 'gpt-4o-mini';
+        if (credential.provider && model.startsWith(credential.provider + '/')) {
+          model = model.slice(credential.provider.length + 1);
+        } else if (credential.provider === 'openai' && model.startsWith('openai/')) {
+          model = model.slice(7);
+        }
+        selectedModel = model;
+
+        // Check tool support
+        let tools = options?.tools;
+        if (catalogEntry?.supportsTools === false) {
+          if (tools && tools.length > 0) {
+            if (!this.warnedToolsPerProvider.has(credential.provider)) {
+              this.warnedToolsPerProvider.add(credential.provider);
+              this.logger.warn(`Provider ${credential.provider} does not support tools; omitting tools`);
+            }
+          }
+          tools = undefined;
+        }
+
+        effectiveOptions = {
+          ...options,
+          model,
+          tools,
+          apiKey: plainApiKey,
+          baseUrl: credential.baseUrl || catalogEntry?.baseUrl || undefined,
+          provider: credential.provider,
+          extra: credential.extra as any,
+        };
+
+        if (catalogEntry?.kind === 'anthropic') {
           targetProvider = this.anthropicProvider || new AnthropicLlmProvider(this.config);
-        } else if (resolved.provider === 'openrouter') {
-          targetProvider = this.openRouterProvider || new OpenRouterLlmProvider(this.config);
         } else {
-          throw new LlmError('bad_request', `Неподдерживаемый провайдер: ${resolved.provider}`, false);
+          targetProvider = this.openAiProvider;
         }
       }
 
       const result = await Promise.race([
-        targetProvider.generateResponse(messages, options, abortController.signal),
+        targetProvider.generateResponse(messages, effectiveOptions, abortController.signal),
         abortPromise,
       ]);
 
@@ -180,6 +249,25 @@ export class LlmService {
       this.logger.warn(
         `LLM call failed [provider: ${selectedProviderName}, model: ${selectedModel}, duration: ${durationMs}ms, error: ${err?.message || err}]`,
       );
+
+      // On 401/403: update credential status to invalid
+      if (
+        targetCredentialId &&
+        this.prisma &&
+        (err?.status === 401 || err?.status === 403 || err?.code === 'auth')
+      ) {
+        await this.prisma.llmCredential
+          .update({
+            where: { id: targetCredentialId },
+            data: {
+              status: 'invalid',
+              lastError: 'Неверный ключ или нет доступа',
+              lastCheckedAt: new Date(),
+            },
+          })
+          .catch(() => {});
+      }
+
       throw err;
     } finally {
       if (timer) {

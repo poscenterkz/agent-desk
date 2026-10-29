@@ -11,6 +11,15 @@ import {
 import { LlmError } from '../llm-error';
 import { executeLlmWithRetry } from '../llm-retry';
 import { resolveModel } from '../models';
+import { assertSafeUrl } from '../../../common/net/safe-url';
+
+export interface ExtendedLlmOptions extends LlmOptions {
+  apiKey?: string;
+  baseUrl?: string;
+  provider?: string;
+  extra?: Record<string, any>;
+  extraHeaders?: Record<string, string>;
+}
 
 @Injectable()
 export class OpenAiLlmProvider implements ILlmProvider {
@@ -21,27 +30,41 @@ export class OpenAiLlmProvider implements ILlmProvider {
 
   async generateResponse(
     messages: LlmMessage[],
-    options?: LlmOptions,
+    options?: ExtendedLlmOptions,
     signal?: AbortSignal,
   ): Promise<LlmResult> {
-    const apiKey = this.config.get<string>('OPENAI_API_KEY');
-    const baseUrl = this.config.get<string>('OPENAI_BASE_URL', 'https://api.openai.com/v1');
+    const apiKey = options?.apiKey || this.config.get<string>('OPENAI_API_KEY');
+    const rawBaseUrl = options?.baseUrl || this.config.get<string>('OPENAI_BASE_URL', 'https://api.openai.com/v1');
     const defaultModel = this.config.get<string>('LLM_DEFAULT_MODEL', 'gpt-4o-mini');
 
     if (!apiKey) {
-      throw new LlmError('provider_unavailable', 'OPENAI_API_KEY is not configured', false);
+      throw new LlmError('provider_unavailable', 'API-ключ не настроен', false);
     }
 
+    const baseUrl = (rawBaseUrl || 'https://api.openai.com/v1').replace(/\/$/, '');
+    await assertSafeUrl(baseUrl);
+
     const requestedModel = options?.model || defaultModel;
-    const resolved = resolveModel(requestedModel);
-    const modelId = resolved?.providerModel || (requestedModel.includes('/') ? requestedModel.slice(requestedModel.indexOf('/') + 1) : requestedModel);
+    let modelId = requestedModel;
+
+    const provider = options?.provider || 'openai';
+    if (provider && modelId.startsWith(provider + '/')) {
+      modelId = modelId.slice(provider.length + 1);
+    } else if (provider === 'openai' && modelId.startsWith('openai/')) {
+      modelId = modelId.slice(7);
+    } else {
+      const resolved = resolveModel(requestedModel);
+      if (resolved?.providerModel && resolved.provider === provider) {
+        modelId = resolved.providerModel;
+      }
+    }
 
     const isNewTokenFormat =
       modelId.startsWith('gpt-4.1') ||
       modelId.startsWith('o1') ||
       modelId.startsWith('o3');
 
-    const supportsTemperature = resolved?.definition?.supportsTemperature !== false &&
+    const supportsTemperature =
       !modelId.startsWith('o1') &&
       !modelId.startsWith('o3');
 
@@ -99,20 +122,51 @@ export class OpenAiLlmProvider implements ILlmProvider {
       }));
     }
 
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...this.getExtraHeaders(),
+      ...(options?.extraHeaders || {}),
+    };
+
+    if (provider === 'yandex') {
+      headers['Authorization'] = `Api-Key ${apiKey}`;
+      const folderId = options?.extra?.folderId;
+      if (folderId) {
+        headers['x-folder-id'] = String(folderId);
+      }
+    } else if (provider === 'azure') {
+      headers['api-key'] = apiKey;
+    } else {
+      headers['Authorization'] = `Bearer ${apiKey}`;
+    }
+
+    if (provider === 'openrouter') {
+      const frontendUrl = this.config.get<string>('FRONTEND_URL', 'http://localhost:3000');
+      headers['HTTP-Referer'] = frontendUrl;
+      headers['X-Title'] = 'Agent Desk';
+    }
+
+    let endpointUrl = `${baseUrl}/chat/completions`;
+    if (provider === 'azure') {
+      const apiVersion = options?.extra?.apiVersion || '2024-02-15-preview';
+      endpointUrl = `${baseUrl}/openai/deployments/${modelId}/chat/completions?api-version=${apiVersion}`;
+    }
+
     const timeoutMs = Number(this.config.get('LLM_TIMEOUT_MS', 60000)) || 60000;
 
     return executeLlmWithRetry<LlmResult>(
       async () => {
-        const res = await fetch(`${baseUrl}/chat/completions`, {
+        const res = await fetch(endpointUrl, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
-            ...this.getExtraHeaders(),
-          },
+          headers,
           body: JSON.stringify(payload),
           signal,
+          redirect: 'manual',
         });
+
+        if (res.status >= 300 && res.status < 400) {
+          throw new LlmError('bad_request', 'Провайдер вернул редирект — запрещено', false, res.status);
+        }
 
         if (!res.ok) {
           return { res };

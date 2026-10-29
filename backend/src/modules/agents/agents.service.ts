@@ -31,10 +31,16 @@ export class AgentsService {
     validateScheduleConfig(dto.scheduleConfig);
     validateFollowUpConfig(dto.followUpConfig);
 
-    const targetModel = dto.model ?? 'openai/gpt-4o-mini';
-    if (!resolveModel(targetModel)) {
-      throw new BadRequestException('Неизвестная модель');
+    if (dto.llmCredentialId) {
+      const cred = await this.prisma.llmCredential.findFirst({
+        where: { id: dto.llmCredentialId, organizationId },
+      });
+      if (!cred) {
+        throw new BadRequestException('Ключ ИИ не найден');
+      }
     }
+
+    const targetModel = dto.model ?? 'openai/gpt-4o-mini';
 
     return this.prisma.agent.create({
       data: {
@@ -42,6 +48,7 @@ export class AgentsService {
         name: dto.name,
         systemPrompt: dto.systemPrompt,
         model: targetModel,
+        llmCredentialId: dto.llmCredentialId ?? null,
         temperature: dto.temperature ?? 0.5,
         bufferSeconds: dto.bufferSeconds ?? 0,
         isActive: dto.isActive ?? true,
@@ -97,6 +104,11 @@ export class AgentsService {
         timezone: dto.timezone ?? 'Asia/Almaty',
         toolCallsLimit: dto.toolCallsLimit ?? 10,
       },
+      include: {
+        connections: true,
+        llmCredential: { select: { id: true, label: true, provider: true, status: true } },
+        _count: { select: { dialogs: true } },
+      },
     });
   }
 
@@ -105,6 +117,7 @@ export class AgentsService {
       where: { organizationId },
       include: {
         connections: true,
+        llmCredential: { select: { id: true, label: true, provider: true, status: true } },
         _count: {
           select: { dialogs: true },
         },
@@ -118,6 +131,7 @@ export class AgentsService {
       where: { id, organizationId },
       include: {
         connections: true,
+        llmCredential: { select: { id: true, label: true, provider: true, status: true } },
         _count: { select: { dialogs: true } },
       },
     });
@@ -165,9 +179,14 @@ export class AgentsService {
     validateScheduleConfig(dto.scheduleConfig);
     validateFollowUpConfig(dto.followUpConfig);
 
-    if (dto.model !== undefined && dto.model !== null) {
-      if (!resolveModel(dto.model)) {
-        throw new BadRequestException('Неизвестная модель');
+    if (dto.llmCredentialId !== undefined) {
+      if (dto.llmCredentialId !== null) {
+        const cred = await this.prisma.llmCredential.findFirst({
+          where: { id: dto.llmCredentialId, organizationId },
+        });
+        if (!cred) {
+          throw new BadRequestException('Ключ ИИ не найден');
+        }
       }
     }
 
@@ -177,6 +196,7 @@ export class AgentsService {
         name: dto.name,
         systemPrompt: dto.systemPrompt,
         model: dto.model,
+        llmCredentialId: dto.llmCredentialId,
         temperature: dto.temperature,
         bufferSeconds: dto.bufferSeconds,
         isActive: dto.isActive,
@@ -193,6 +213,11 @@ export class AgentsService {
         followUpConfig: dto.followUpConfig !== undefined ? (dto.followUpConfig as any) : undefined,
         timezone: dto.timezone,
         toolCallsLimit: dto.toolCallsLimit,
+      },
+      include: {
+        connections: true,
+        llmCredential: { select: { id: true, label: true, provider: true, status: true } },
+        _count: { select: { dialogs: true } },
       },
     });
   }

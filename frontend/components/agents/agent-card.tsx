@@ -56,6 +56,9 @@ export function AgentCard({ agent, connection, dialogCount, functionsCount = 0 }
           {isOffHours && (
             <Badge tone="neutral">Вне графика</Badge>
           )}
+          {(!agent.llmCredential || agent.llmCredential.status === 'invalid') && (
+            <Badge tone="warning">Нет ключа ИИ</Badge>
+          )}
         </div>
       </div>
       <div className="flex min-h-[60px] items-center gap-2.5 rounded-control bg-background px-3 py-2.5">

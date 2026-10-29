@@ -11,6 +11,7 @@ import {
   FunctionParameterDto,
   FunctionWebhookDto,
 } from './dto/function.dto';
+import { assertSafeUrl } from '../../common/net/safe-url';
 
 @Injectable()
 export class FunctionsService {
@@ -26,17 +27,9 @@ export class FunctionsService {
     }
   }
 
-  private validateWebhook(webhook?: FunctionWebhookDto | null) {
+  private async validateWebhook(webhook?: FunctionWebhookDto | null) {
     if (webhook && webhook.url) {
-      try {
-        const u = new URL(webhook.url);
-        if (u.protocol !== 'http:' && u.protocol !== 'https:') {
-          throw new BadRequestException('webhook.url должен иметь протокол http или https');
-        }
-      } catch (err: any) {
-        if (err instanceof BadRequestException) throw err;
-        throw new BadRequestException('webhook.url должен быть корректным URL (http/https)');
-      }
+      await assertSafeUrl(webhook.url);
     }
   }
 
@@ -75,7 +68,7 @@ export class FunctionsService {
     }
 
     this.validateTemplateText(dto.responseMode, dto.templateText);
-    this.validateWebhook(dto.webhook);
+    await this.validateWebhook(dto.webhook);
 
     const existing = await this.prisma.agentFunction.findUnique({
       where: {
@@ -138,7 +131,7 @@ export class FunctionsService {
     }
 
     if (dto.webhook !== undefined) {
-      this.validateWebhook(dto.webhook);
+      await this.validateWebhook(dto.webhook);
     }
 
     const targetMode = dto.responseMode ?? existing.responseMode;

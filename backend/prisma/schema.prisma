@@ -67,6 +67,7 @@ model Organization {
   knowledgeSources     KnowledgeSource[]
   invitations          Invitation[]
   campaigns            Campaign[]
+  llmCredentials       LlmCredential[]
 
   @@map("organizations")
 }
@@ -124,11 +125,13 @@ model Agent {
   scheduleConfig  Json?       @default("{\"enabled\": false, \"days\": {}, \"offHoursMode\": \"silent\", \"offHoursMessage\": \"\"}")
   replyMode       String      @default("auto") // 'auto' | 'copilot'
   followUpConfig  Json?       @default("{\"enabled\": false, \"steps\": []}")
+  llmCredentialId String?     @db.Uuid
   
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  llmCredential  LlmCredential? @relation(fields: [llmCredentialId], references: [id], onDelete: SetNull)
   dialogs        Dialog[]
   connections    WhatsAppConnection[]
   functions      AgentFunction[]
@@ -418,4 +421,26 @@ model CampaignRecipient {
   @@unique([campaignId, phone])
   @@index([campaignId, status])
   @@map("campaign_recipients")
+}
+
+model LlmCredential {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  provider       String       // id из каталога 20.2, или 'custom'
+  label          String       // название для людей; для 'custom' вводит пользователь, иначе = название провайдера
+  baseUrl        String?      // для 'custom' и 'azure' обязателен; для остальных null (берётся из каталога)
+  encryptedKey   String       @db.Text
+  keyLast4       String
+  extra          Json?        // несекретные поля провайдера (azure: apiVersion; yandex: folderId)
+  status         String       @default("unchecked") // unchecked | ok | invalid | error
+  lastError      String?      @db.Text
+  lastCheckedAt  DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agents         Agent[]
+
+  @@index([organizationId])
+  @@map("llm_credentials")
 }

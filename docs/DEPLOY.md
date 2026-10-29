@@ -95,12 +95,8 @@ echo "REDIS_PASSWORD=$(openssl rand -hex 16)"
 5. **`APP_ENCRYPTION_KEY_HEX`**: Сгенерированная строка ровно из 64 hex-символов.
 6. **`DATABASE_URL`**: в Docker не используется — compose собирает строку подключения сам из `POSTGRES_USER`, `POSTGRES_PASSWORD` и `POSTGRES_DB`. Оставьте как есть.
 7. **`FRONTEND_URL`**: впишите адрес полностью, например `https://app.example.ru` (подстановка `${DOMAIN}` в `.env` не работает).
-8. **`LLM_PROVIDER`**: `live`. Без единого ключа ИИ бэкенд в режиме `live` не стартует — для первого запуска без ключей поставьте `mock`.
-9. **Ключи ИИ-провайдеров**: Заполните хотя бы один рабочий ключ:
-   - `OPENAI_API_KEY=sk-...` (для моделей OpenAI GPT-4o, GPT-4o-mini)
-   - `ANTHROPIC_API_KEY=sk-ant-...` (для моделей Claude Haiku / Sonnet / Opus)
-   - `OPENROUTER_API_KEY=sk-or-...` (для единого доступа к каталогу моделей)
-10. **`WHATSAPP_PROVIDER`**: Установите `baileys`.
+8. **`LLM_PROVIDER`**: `live`. Ключи ИИ-провайдеров больше не хранятся в `.env` сервера: каждая компания добавляет свои ключи самостоятельно через веб-интерфейс в разделе «Провайдеры ИИ».
+9. **`WHATSAPP_PROVIDER`**: Установите `baileys`.
 
 ---
 

@@ -354,6 +354,7 @@ export class CreateAgentDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   model?: string = 'openai/gpt-4o-mini';
 
   @IsOptional()
@@ -437,6 +438,10 @@ export class CreateAgentDto {
   @ValidateNested()
   @Type(() => FollowUpConfigDto)
   followUpConfig?: FollowUpConfigDto;
+
+  @IsOptional()
+  @IsUUID()
+  llmCredentialId?: string | null;
 }
 
 export class UpdateAgentDto {
@@ -533,4 +538,8 @@ export class UpdateAgentDto {
   @ValidateNested()
   @Type(() => FollowUpConfigDto)
   followUpConfig?: FollowUpConfigDto;
+
+  @IsOptional()
+  @IsUUID()
+  llmCredentialId?: string | null;
 }

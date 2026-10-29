@@ -8,6 +8,7 @@ import {
   BookOpen,
   Bot,
   FlaskConical,
+  KeyRound,
   Megaphone,
   Menu,
   MessageCircle,
@@ -23,6 +24,7 @@ const desktopNavItems = [
   { label: 'Знания', href: '/dashboard/knowledge', Icon: BookOpen },
   { label: 'Рассылки', href: '/dashboard/campaigns', Icon: Megaphone },
   { label: 'Аналитика', href: '/dashboard/analytics', Icon: BarChart3 },
+  { label: 'Провайдеры ИИ', href: '/dashboard/ai-providers', Icon: KeyRound },
   { label: 'Симулятор', href: '/dashboard/simulator', Icon: FlaskConical },
   { label: 'Команда', href: '/dashboard/team', Icon: Users },
 ];
@@ -36,6 +38,7 @@ const mobileTabItems = [
 
 const sheetNavItems = [
   { label: 'Рассылки', href: '/dashboard/campaigns', Icon: Megaphone },
+  { label: 'Провайдеры ИИ', href: '/dashboard/ai-providers', Icon: KeyRound },
   { label: 'Симулятор', href: '/dashboard/simulator', Icon: FlaskConical },
   { label: 'Команда', href: '/dashboard/team', Icon: Users },
 ];
@@ -72,6 +75,7 @@ export function Sidebar({
 
   const isMoreActive =
     pathname.startsWith('/dashboard/campaigns') ||
+    pathname.startsWith('/dashboard/ai-providers') ||
     pathname.startsWith('/dashboard/simulator') ||
     pathname.startsWith('/dashboard/team');
 
@@ -374,7 +378,7 @@ export function Sidebar({
               )}
             </div>
 
-            {/* Hidden navigation sections: Рассылки, Симулятор, Команда */}
+            {/* Sections outside the mobile tab bar */}
             <div className="mt-3 flex flex-col gap-1">
               <span className="text-xs font-bold text-secondary uppercase tracking-wider px-1">
                 Разделы

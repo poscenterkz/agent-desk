@@ -4,6 +4,7 @@ export const defaultAgent: AgentInput = {
   name: '',
   isActive: true,
   systemPrompt: '',
+  llmCredentialId: null,
   model: 'openai/gpt-4o-mini',
   temperature: 0.5,
   bufferSeconds: 0,
@@ -68,7 +69,11 @@ type AgentFromApi = Omit<
   | 'replyMode'
   | 'followUpConfig'
   | 'replyFilter'
+  | 'llmCredentialId'
+  | 'llmCredential'
 > & {
+  llmCredentialId?: string | null;
+  llmCredential?: Agent['llmCredential'];
   contextConfig?: Partial<Agent['contextConfig']> | null;
   splittingConfig?: Partial<AgentInput['splittingConfig']> | null;
   pauseConfig?: Partial<AgentInput['pauseConfig']> | null;
@@ -90,6 +95,7 @@ export function normalizeAgent(agent: AgentFromApi): AgentInput {
     name: agent.name,
     isActive: agent.isActive,
     systemPrompt: agent.systemPrompt,
+    llmCredentialId: agent.llmCredentialId ?? null,
     model: agent.model,
     temperature: agent.temperature,
     bufferSeconds: agent.bufferSeconds,

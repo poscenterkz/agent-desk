@@ -11,6 +11,7 @@ export interface LogEntry {
   fragmentNumber: number | null;
   status: InboundResponse['status'] | 'ERROR';
   text: string;
+  aiKeyMissing?: boolean;
 }
 
 export interface BufferNotice {
@@ -140,6 +141,11 @@ export function EventLog({ entries, dialogId, notice, onClear }: {
                   </Badge>
                 </div>
                 <span className="min-w-0 break-words text-[13px]">{entry.text}</span>
+                {entry.aiKeyMissing && (
+                  <Link href="/dashboard/ai-providers" className="w-fit text-xs font-bold text-accent">
+                    Добавить ключ
+                  </Link>
+                )}
               </li>
             );
           })}

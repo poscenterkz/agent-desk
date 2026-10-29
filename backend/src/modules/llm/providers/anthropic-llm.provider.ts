@@ -10,6 +10,13 @@ import { LlmError } from '../llm-error';
 import { executeLlmWithRetry } from '../llm-retry';
 import { resolveModel } from '../models';
 import { fromAnthropicResponse, toAnthropicPayload } from './anthropic-mapper';
+import { assertSafeUrl } from '../../../common/net/safe-url';
+
+export interface ExtendedAnthropicOptions extends LlmOptions {
+  apiKey?: string;
+  baseUrl?: string;
+  provider?: string;
+}
 
 @Injectable()
 export class AnthropicLlmProvider implements ILlmProvider {
@@ -19,19 +26,29 @@ export class AnthropicLlmProvider implements ILlmProvider {
 
   async generateResponse(
     messages: LlmMessage[],
-    options?: LlmOptions,
+    options?: ExtendedAnthropicOptions,
     signal?: AbortSignal,
   ): Promise<LlmResult> {
-    const apiKey = this.config.get<string>('ANTHROPIC_API_KEY');
-    const baseUrl = this.config.get<string>('ANTHROPIC_BASE_URL', 'https://api.anthropic.com/v1');
+    const apiKey = options?.apiKey || this.config.get<string>('ANTHROPIC_API_KEY');
+    const rawBaseUrl = options?.baseUrl || this.config.get<string>('ANTHROPIC_BASE_URL', 'https://api.anthropic.com/v1');
 
     if (!apiKey) {
-      throw new LlmError('provider_unavailable', 'ANTHROPIC_API_KEY is not configured', false);
+      throw new LlmError('provider_unavailable', 'API-ключ не настроен', false);
     }
 
+    const baseUrl = (rawBaseUrl || 'https://api.anthropic.com/v1').replace(/\/$/, '');
+    await assertSafeUrl(baseUrl);
+
     const requestedModel = options?.model || 'claude-haiku-5-5';
-    const resolved = resolveModel(requestedModel);
-    const modelId = resolved?.providerModel || (requestedModel.includes('/') ? requestedModel.slice(requestedModel.indexOf('/') + 1) : requestedModel);
+    let modelId = requestedModel;
+    if (modelId.startsWith('anthropic/')) {
+      modelId = modelId.slice(10);
+    } else {
+      const resolved = resolveModel(requestedModel);
+      if (resolved?.providerModel && resolved.provider === 'anthropic') {
+        modelId = resolved.providerModel;
+      }
+    }
 
     const payload = toAnthropicPayload(messages, options, modelId);
     const timeoutMs = Number(this.config.get('LLM_TIMEOUT_MS', 60000)) || 60000;
@@ -47,7 +64,12 @@ export class AnthropicLlmProvider implements ILlmProvider {
           },
           body: JSON.stringify(payload),
           signal,
+          redirect: 'manual',
         });
+
+        if (res.status >= 300 && res.status < 400) {
+          throw new LlmError('bad_request', 'Провайдер вернул редирект — запрещено', false, res.status);
+        }
 
         if (!res.ok) {
           return { res };

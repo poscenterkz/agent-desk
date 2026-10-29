@@ -126,6 +126,8 @@ function SimulatorScreen() {
           }]);
         } catch (err) {
           if (abort.signal.aborted) break;
+          const aiKeyMissing = err instanceof ApiError && err.status === 400 &&
+            err.message === 'Ключ ИИ не найден';
           const isLlmError =
             (err instanceof ApiError && (err.status === 502 || err.status === 500)) ||
             (err instanceof Error && (
@@ -139,7 +141,9 @@ function SimulatorScreen() {
               err.message.toLowerCase().includes('api key') ||
               err.message.includes('провайдер')
             ));
-          const message = isLlmError
+          const message = aiKeyMissing
+            ? 'Ключ ИИ не найден'
+            : isLlmError
             ? 'Ошибка LLM-провайдера: не удалось сгенерировать ответ. ' +
               'Попробуйте ещё раз или ' +
               'выберите другую модель в настройках агента'
@@ -153,6 +157,7 @@ function SimulatorScreen() {
             fragmentNumber: burst ? index + 1 : null,
             status: 'ERROR',
             text: message,
+            aiKeyMissing,
           }]);
         }
       }

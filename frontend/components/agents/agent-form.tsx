@@ -23,15 +23,15 @@ import { AgentFollowupsSection } from './agent-followups-section';
 import { AgentReplyFilterSection } from './agent-reply-filter-section';
 import { WhatsAppPanel } from './whatsapp-panel';
 import { defaultAgent, normalizeAgent } from '@/lib/agent';
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import { useCurrentRole } from '@/lib/hooks/use-current-role';
 import { validateIntervals } from '@/lib/schedule';
 import type {
   AgentInput,
   DayOfWeek,
-  LlmModelItem,
-  LlmModelsResponse,
-  LlmProvider,
+  LlmCredential,
+  LlmCredentialModel,
+  LlmProviderCatalog,
 } from '@/lib/types';
 
 const variables = ['client_name', 'client_phone', 'current_date', 'current_time'];
@@ -77,6 +77,7 @@ type ErrorField =
   | 'schedule'
   | 'followUps'
   | 'model'
+  | 'llmCredentialId'
   | 'replyFilter';
 type Errors = Partial<Record<ErrorField, string>> & {
   prompts?: Record<string, { name?: string; content?: string }>;
@@ -85,26 +86,13 @@ const labelClass = 'flex min-w-0 flex-col gap-1.5 text-[13px] font-semibold text
 const hintClass = 'text-xs font-normal leading-relaxed text-secondary';
 const headingClass = 'text-[17px] font-extrabold';
 
-const PROVIDER_ORDER: { key: LlmProvider; label: string }[] = [
-  { key: 'openai', label: 'OpenAI' },
-  { key: 'anthropic', label: 'Anthropic' },
-  { key: 'openrouter', label: 'OpenRouter' },
-];
-
-function resolveModelId(rawModel: string, models: LlmModelItem[]): string {
-  if (!rawModel) return '';
-  const exact = models.find(m => m.id === rawModel);
-  if (exact) return exact.id;
-  const suffix = models.find(m => m.id.endsWith('/' + rawModel));
-  if (suffix) return suffix.id;
-  return rawModel;
-}
-
 function validate(agent: AgentInput): Errors {
   const errors: Errors = {};
   if (!agent.name.trim()) errors.name = 'Введите название агента';
   if (!agent.systemPrompt.trim()) errors.systemPrompt = 'Введите системный промпт';
   if (agent.systemPrompt.length > 16000) errors.systemPrompt = 'Не более 16 000 символов';
+  if (!agent.model.trim()) errors.model = 'Введите модель';
+  if (agent.model.length > 200) errors.model = 'Не более 200 символов';
   if (!Number.isInteger(agent.bufferSeconds) || agent.bufferSeconds < 0 || agent.bufferSeconds > 60) {
     errors.buffer = 'Введите целое число от 0 до 60';
   }
@@ -260,6 +248,13 @@ function FieldError({ text }: { text?: string }) {
   return text ? <span className="text-xs font-normal text-error-ink">{text}</span> : null;
 }
 
+function credentialStatusLabel(status: LlmCredential['status']): string {
+  if (status === 'ok') return 'Работает';
+  if (status === 'invalid') return 'Неверный ключ';
+  if (status === 'error') return 'Ошибка';
+  return 'Не проверен';
+}
+
 export function AgentForm({ agentId }: { agentId?: string }) {
   const router = useRouter();
   const { isOperator } = useCurrentRole();
@@ -274,10 +269,16 @@ export function AgentForm({ agentId }: { agentId?: string }) {
   const [loadError, setLoadError] = useState('');
   const [revision, setRevision] = useState(0);
   const [functionsCount, setFunctionsCount] = useState(0);
-  const [llmModels, setLlmModels] = useState<LlmModelsResponse>({
-    mode: 'mock',
-    models: [],
-  });
+  const [llmCatalog, setLlmCatalog] = useState<LlmProviderCatalog | null>(null);
+  const [llmCredentials, setLlmCredentials] = useState<LlmCredential[]>([]);
+  const [credentialsLoading, setCredentialsLoading] = useState(true);
+  const [providersLoadError, setProvidersLoadError] = useState('');
+  const [credentialsLoadError, setCredentialsLoadError] = useState('');
+  const [credentialModels, setCredentialModels] = useState<LlmCredentialModel[]>([]);
+  const [modelsSource, setModelsSource] = useState<'provider' | 'suggested' | null>(null);
+  const [modelsLoading, setModelsLoading] = useState(false);
+  const [modelsError, setModelsError] = useState('');
+  const resetModelCredentialRef = useRef<string | null>(null);
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const dirty = JSON.stringify(agent) !== JSON.stringify(initial);
   const switchContainer = 'flex min-h-11 items-center justify-between gap-3 ' +
@@ -313,15 +314,93 @@ export function AgentForm({ agentId }: { agentId?: string }) {
     }));
   }
 
+  function selectLlmCredential(value: string) {
+    if ((value || null) === agent.llmCredentialId) return;
+    resetModelCredentialRef.current = value || null;
+    setErrors(current => ({
+      ...current,
+      llmCredentialId: undefined,
+      model: undefined,
+    }));
+    setAgent(current => ({
+      ...current,
+      llmCredentialId: value || null,
+      ...(value ? { model: '' } : {}),
+    }));
+  }
+
   useEffect(() => {
     let cancelled = false;
-    api.getLlmModels().then(data => {
-      if (!cancelled) setLlmModels(data);
-    }).catch(() => {});
+    api.llmProviders().then(data => {
+      if (!cancelled) {
+        setLlmCatalog(data);
+        setProvidersLoadError('');
+      }
+    }).catch((err: unknown) => {
+      if (!cancelled) {
+        setProvidersLoadError(err instanceof Error
+          ? err.message
+          : 'Не удалось загрузить каталог провайдеров');
+      }
+    });
+    api.llmCredentials().then(data => {
+      if (!cancelled) {
+        setLlmCredentials(data);
+        setCredentialsLoadError('');
+      }
+    }).catch((err: unknown) => {
+      if (!cancelled) {
+        setCredentialsLoadError(err instanceof Error
+          ? err.message
+          : 'Не удалось загрузить ключи ИИ');
+      }
+    }).finally(() => {
+      if (!cancelled) setCredentialsLoading(false);
+    });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    const credentialId = agent.llmCredentialId;
+    if (!credentialId) {
+      setCredentialModels([]);
+      setModelsSource(null);
+      setModelsError('');
+      setModelsLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    const resetModel = resetModelCredentialRef.current === credentialId;
+    if (resetModel) resetModelCredentialRef.current = null;
+    setModelsLoading(true);
+    setModelsError('');
+    api.llmCredentialModels(credentialId).then(result => {
+      if (cancelled) return;
+      setCredentialModels(result.models);
+      setModelsSource(result.source);
+      if (resetModel) {
+        setAgent(current => current.llmCredentialId === credentialId
+          ? { ...current, model: result.models[0]?.id ?? '' }
+          : current);
+      }
+    }).catch((err: unknown) => {
+      if (cancelled) return;
+      setCredentialModels([]);
+      setModelsSource(null);
+      setModelsError(err instanceof Error ? err.message : 'Не удалось загрузить модели');
+      if (resetModel) {
+        setAgent(current => current.llmCredentialId === credentialId
+          ? { ...current, model: '' }
+          : current);
+      }
+    }).finally(() => {
+      if (!cancelled) setModelsLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [agent.llmCredentialId]);
 
   useEffect(() => {
     if (!agentId) return;
@@ -394,10 +473,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
     }
     setSaving(true);
     setError('');
-    const payload = {
-      ...agent,
-      model: resolveModelId(agent.model, llmModels.models),
-    };
+    const payload = { ...agent };
     try {
       const result = agentId
         ? await api.updateAgent(agentId, payload)
@@ -419,6 +495,17 @@ export function AgentForm({ agentId }: { agentId?: string }) {
           const field = document.getElementById('reply-filter-phone-input');
           field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
           field?.focus();
+        });
+      } else if (
+        err instanceof ApiError &&
+        err.status === 400 &&
+        err.message === 'Ключ ИИ не найден'
+      ) {
+        setErrors(prev => ({ ...prev, llmCredentialId: msg }));
+        requestAnimationFrame(() => {
+          const credentialField = document.getElementById('agent-llm-key');
+          credentialField?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          credentialField?.focus();
         });
       } else if (
         msg.includes('модел') ||
@@ -464,10 +551,9 @@ export function AgentForm({ agentId }: { agentId?: string }) {
   }
 
   const title = agentId ? initial.name : 'Новый агент';
-  const resolvedSelected = resolveModelId(agent.model, llmModels.models);
-  const matchedModel = llmModels.models.find(m => m.id === resolvedSelected);
-  const isUnknown = Boolean(resolvedSelected && !matchedModel);
-  const isUnavailable = Boolean(matchedModel && !matchedModel.available);
+  const providerLabel = (providerId: string) => llmCatalog?.providers.find(
+    provider => provider.id === providerId,
+  )?.label || providerId;
   return (
     <div className="mx-auto max-w-[1240px] px-4 py-8 md:px-10 md:pb-12">
       <form onSubmit={save} noValidate className="flex flex-col gap-6">
@@ -590,50 +676,98 @@ export function AgentForm({ agentId }: { agentId?: string }) {
               disabled={isOperator}
               error={errors.replyFilter}
             />
-            <Card className="flex flex-col gap-[18px]">
-              <h2 className={headingClass}>Модель</h2>
-              {llmModels.mode === 'mock' && (
+            <Card id="agent-llm-configuration" className="flex flex-col gap-[18px]">
+              <h2 className={headingClass}>Ключ ИИ и модель</h2>
+              {llmCatalog?.mode === 'mock' && (
                 <div className="rounded-control bg-info p-3 text-xs leading-relaxed text-info-ink">
-                  Демо-режим LLM: ответы генерируются встроенным
-                  эмулятором. Для работы с реальными моделями настройте
-                  OPENAI_API_KEY / ANTHROPIC_API_KEY / OPENROUTER_API_KEY
-                  в бэкенде
+                  {'Демо-режим LLM: ответы генерирует встроенный эмулятор. '}
+                  Выбор ключа ИИ необязателен.
                 </div>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex min-w-0 flex-col gap-3">
+                  <label className={labelClass}>
+                    Ключ ИИ
+                    <Select
+                      id="agent-llm-key"
+                      value={agent.llmCredentialId ?? ''}
+                      aria-invalid={Boolean(errors.llmCredentialId)}
+                      disabled={isOperator || credentialsLoading}
+                      onChange={event => selectLlmCredential(event.target.value)}
+                    >
+                      <option value="">Не выбран</option>
+                      {llmCredentials.map(credential => (
+                        <option key={credential.id} value={credential.id}>
+                          {credential.label === providerLabel(credential.provider)
+                            ? credential.label
+                            : `${credential.label} · ${providerLabel(credential.provider)}`}
+                          {credential.status === 'ok'
+                            ? ''
+                            : ` — ${credentialStatusLabel(credential.status)}`}
+                        </option>
+                      ))}
+                    </Select>
+                    <FieldError text={errors.llmCredentialId} />
+                  </label>
+                  {credentialsLoading && (
+                    <p role="status" className="text-xs text-secondary">Загрузка ключей…</p>
+                  )}
+                  {!credentialsLoading && !credentialsLoadError && llmCredentials.length === 0 && (
+                    <div className="rounded-control bg-background p-3 text-xs leading-relaxed">
+                      <p className="text-secondary">Нет подключённых провайдеров</p>
+                      <Link href="/dashboard/ai-providers" className="mt-1 inline-block font-bold text-accent">
+                        Добавить ключ
+                      </Link>
+                    </div>
+                  )}
+                  {credentialsLoadError && (
+                    <p role="alert" className="text-xs text-error-ink">
+                      Не удалось загрузить ключи: {credentialsLoadError}
+                    </p>
+                  )}
+                  {providersLoadError && (
+                    <p role="alert" className="text-xs text-error-ink">
+                      Не удалось загрузить каталог провайдеров: {providersLoadError}
+                    </p>
+                  )}
+                </div>
                 <label className={labelClass}>
                   Модель
-                  <Select
+                  <Input
                     id="agent-model-select"
-                    value={resolvedSelected}
+                    list="agent-model-options"
+                    value={agent.model}
+                    maxLength={200}
+                    autoComplete="off"
                     aria-invalid={Boolean(errors.model)}
-                    onChange={e => setAgent({ ...agent, model: e.target.value })}
-                  >
-                    {PROVIDER_ORDER.map(({ key, label }) => {
-                      const group = llmModels.models.filter(m => m.provider === key);
-                      if (group.length === 0) return null;
-                      return (
-                        <optgroup key={key} label={label}>
-                          {group.map(m => (
-                            <option key={m.id} value={m.id} disabled={!m.available}>
-                              {m.label} · {m.tier === 'fast' ? 'быстрая' : 'умная'}
-                              {!m.available ? ' — нет ключа' : ''}
-                            </option>
-                          ))}
-                        </optgroup>
-                      );
-                    })}
-                    {isUnknown && (
-                      <option value={resolvedSelected} disabled>
-                        {resolvedSelected} (недоступна)
-                      </option>
-                    )}
-                  </Select>
+                    disabled={isOperator || modelsLoading}
+                    onChange={event => {
+                      setAgent(current => ({ ...current, model: event.target.value }));
+                      if (errors.model) setErrors(current => ({ ...current, model: undefined }));
+                    }}
+                  />
+                  <datalist id="agent-model-options">
+                    {credentialModels.map(model => (
+                      <option key={model.id} value={model.id} label={model.label} />
+                    ))}
+                  </datalist>
                   <FieldError text={errors.model} />
-                  {(isUnknown || isUnavailable) && (
-                    <span className="text-xs font-normal text-warning-dark">
-                      Выбранная модель недоступна на сервере.
-                      При сохранении выберите одну из доступных
+                  {modelsLoading && (
+                    <span role="status" className="text-xs font-normal text-secondary">
+                      Загрузка моделей…
+                    </span>
+                  )}
+                  {modelsSource === 'suggested' && (
+                    <span className="text-xs font-normal text-secondary">
+                      {'Провайдер не отдаёт список моделей, '}
+                      {'это подсказки — '}
+                      можно вписать свою.
+                    </span>
+                  )}
+                  {modelsError && (
+                    <span role="alert" className="text-xs font-normal text-error-ink">
+                      Не удалось загрузить модели: {modelsError}.{' '}
+                      Модель можно вписать вручную.
                     </span>
                   )}
                 </label>
