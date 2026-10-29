@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { ChevronDown, ChevronUp, Loader2, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { Button, Textarea } from '@/components/ui';
+import { ApiError } from '@/lib/api';
 
 export function OperatorComposer({
   onSend,
@@ -76,8 +77,25 @@ export function OperatorComposer({
     try {
       await onRegenerateDraft();
     } catch (err) {
+      const isLlmError =
+        (err instanceof ApiError && (err.status === 502 || err.status === 500)) ||
+        (err instanceof Error && (
+          err.message.includes('502') ||
+          err.message.includes('500') ||
+          err.message.toLowerCase().includes('llm') ||
+          err.message.toLowerCase().includes('openai') ||
+          err.message.toLowerCase().includes('anthropic') ||
+          err.message.toLowerCase().includes('gemini') ||
+          err.message.toLowerCase().includes('rate limit') ||
+          err.message.toLowerCase().includes('api key') ||
+          err.message.includes('провайдер')
+        ));
       setDraftError(
-        err instanceof Error ? err.message : 'Ошибка генерации',
+        isLlmError
+          ? 'Ошибка LLM-провайдера: не удалось сгенерировать ответ. ' +
+            'Попробуйте ещё раз или ' +
+            'выберите другую модель в настройках агента'
+          : err instanceof Error ? err.message : 'Ошибка генерации',
       );
     } finally {
       setDraftBusy(false);
@@ -104,54 +122,62 @@ export function OperatorComposer({
       onSubmit={submit}
       className="flex flex-col gap-2 border-t border-border bg-surface px-4 py-4 sm:px-6"
     >
-      {aiDraft && (
+      {(aiDraft || draftError) && (
         <div className="flex flex-col gap-2 rounded-card border border-info bg-info/10 p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-ink">
               Черновик ИИ {draftTime ? `· ${draftTime}` : ''}
             </span>
-            <button
-              type="button"
-              onClick={() => setMobileExpanded(prev => !prev)}
-              className="flex items-center gap-1 text-xs text-secondary hover:text-ink md:hidden"
-            >
-              <span>{mobileExpanded ? 'Скрыть' : 'Показать'}</span>
-              {mobileExpanded ? (
-                <ChevronUp size={14} aria-hidden="true" />
-              ) : (
-                <ChevronDown size={14} aria-hidden="true" />
-              )}
-            </button>
+            {aiDraft && (
+              <button
+                type="button"
+                onClick={() => setMobileExpanded(prev => !prev)}
+                className="flex items-center gap-1 text-xs text-secondary hover:text-ink md:hidden"
+              >
+                <span>{mobileExpanded ? 'Скрыть' : 'Показать'}</span>
+                {mobileExpanded ? (
+                  <ChevronUp size={14} aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={14} aria-hidden="true" />
+                )}
+              </button>
+            )}
           </div>
 
-          <div className={`${mobileExpanded ? 'flex' : 'hidden'} flex-col gap-2 md:flex`}>
-            <p className="whitespace-pre-line text-xs text-ink">{aiDraft}</p>
+          <div className={`${!aiDraft || mobileExpanded ? 'flex' : 'hidden'} flex-col gap-2 md:flex`}>
+            {aiDraft && (
+              <p className="whitespace-pre-line text-xs text-ink">{aiDraft}</p>
+            )}
             {draftError && (
-              <span role="alert" className="text-xs text-error-ink">
+              <span role="alert" className="break-words text-xs text-error-ink">
                 {draftError}
               </span>
             )}
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-7 px-2 text-xs"
-                disabled={draftBusy || busy}
-                onClick={() => {
-                  setText(aiDraft);
-                  setIsFromDraft(true);
-                }}
-              >
-                Вставить в поле
-              </Button>
-              <Button
-                type="button"
-                className="h-7 px-2.5 text-xs"
-                disabled={draftBusy || busy}
-                onClick={() => void send(aiDraft, true)}
-              >
-                Отправить как есть
-              </Button>
+              {aiDraft && (
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs"
+                    disabled={draftBusy || busy}
+                    onClick={() => {
+                      setText(aiDraft);
+                      setIsFromDraft(true);
+                    }}
+                  >
+                    Вставить в поле
+                  </Button>
+                  <Button
+                    type="button"
+                    className="h-7 px-2.5 text-xs"
+                    disabled={draftBusy || busy}
+                    onClick={() => void send(aiDraft, true)}
+                  >
+                    Отправить как есть
+                  </Button>
+                </>
+              )}
               {onRegenerateDraft && (
                 <Button
                   type="button"
@@ -165,10 +191,10 @@ export function OperatorComposer({
                   ) : (
                     <RefreshCw size={13} className="mr-1" aria-hidden="true" />
                   )}
-                  Перегенерировать
+                  {aiDraft ? 'Перегенерировать' : 'Сгенерировать черновик'}
                 </Button>
               )}
-              {onDeleteDraft && (
+              {aiDraft && onDeleteDraft && (
                 <button
                   type="button"
                   disabled={draftBusy || busy}
@@ -181,6 +207,25 @@ export function OperatorComposer({
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {!aiDraft && !draftError && onRegenerateDraft && (
+        <div className="flex items-center">
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-7 px-2 text-xs text-secondary hover:text-ink"
+            disabled={draftBusy || busy || disabled}
+            onClick={() => void handleRegenerate()}
+          >
+            {draftBusy ? (
+              <Loader2 size={13} className="mr-1 animate-spin" aria-hidden="true" />
+            ) : (
+              <RefreshCw size={13} className="mr-1" aria-hidden="true" />
+            )}
+            Сгенерировать черновик
+          </Button>
         </div>
       )}
 

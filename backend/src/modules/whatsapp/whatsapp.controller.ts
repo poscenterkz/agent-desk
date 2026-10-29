@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Param, UseGuards, NotFoundException } from '@nestjs/common';
+import { Controller, Post, Get, Param, Body, UseGuards, NotFoundException } from '@nestjs/common';
 import { WhatsAppService } from './whatsapp.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { TenancyGuard } from '../../common/guards/tenancy.guard';
@@ -43,6 +43,17 @@ export class WhatsAppController {
   async disconnect(@CurrentOrgId() orgId: string, @Param('id') agentId: string) {
     await this.ensureAgentOwnership(agentId, orgId);
     return this.whatsappService.disconnect(orgId, agentId);
+  }
+
+  @Post('pairing-code')
+  @Roles('OWNER', 'ADMIN')
+  async getPairingCode(
+    @CurrentOrgId() orgId: string,
+    @Param('id') agentId: string,
+    @Body() body: { phone: string },
+  ) {
+    await this.ensureAgentOwnership(agentId, orgId);
+    return this.whatsappService.getPairingCode(orgId, agentId, body?.phone);
   }
 
   @Post('mock-scan')

@@ -126,7 +126,24 @@ function SimulatorScreen() {
           }]);
         } catch (err) {
           if (abort.signal.aborted) break;
-          const message = err instanceof ApiError && err.status === 404
+          const isLlmError =
+            (err instanceof ApiError && (err.status === 502 || err.status === 500)) ||
+            (err instanceof Error && (
+              err.message.includes('502') ||
+              err.message.includes('500') ||
+              err.message.toLowerCase().includes('llm') ||
+              err.message.toLowerCase().includes('openai') ||
+              err.message.toLowerCase().includes('anthropic') ||
+              err.message.toLowerCase().includes('gemini') ||
+              err.message.toLowerCase().includes('rate limit') ||
+              err.message.toLowerCase().includes('api key') ||
+              err.message.includes('провайдер')
+            ));
+          const message = isLlmError
+            ? 'Ошибка LLM-провайдера: не удалось сгенерировать ответ. ' +
+              'Попробуйте ещё раз или ' +
+              'выберите другую модель в настройках агента'
+            : err instanceof ApiError && err.status === 404
             ? 'агент не найден или недоступен'
             : err instanceof Error ? err.message : 'Не удалось отправить сообщение';
           setEntries(current => [...current, {

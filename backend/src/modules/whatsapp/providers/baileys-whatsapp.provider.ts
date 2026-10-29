@@ -1,43 +1,62 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { IWhatsAppProvider, QrCodeResult, PairingCodeResult, SendMessageResult, ConnectionStatusResult } from '../interfaces/whatsapp-provider.interface';
-import { CryptoService } from '../../crypto/crypto.service';
+import {
+  IWhatsAppProvider,
+  QrCodeResult,
+  PairingCodeResult,
+  SendMessageResult,
+  ConnectionStatusResult,
+} from '../interfaces/whatsapp-provider.interface';
+import { PrismaService } from '../../prisma/prisma.service';
+import { BaileysSessionManager } from '../baileys/baileys-session-manager.service';
 
 @Injectable()
 export class BaileysWhatsAppProvider implements IWhatsAppProvider {
   private readonly logger = new Logger(BaileysWhatsAppProvider.name);
 
-  constructor(private readonly cryptoService: CryptoService) {}
+  constructor(
+    private readonly sessionManager: BaileysSessionManager,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async initialize(connectionId: string): Promise<void> {
-    this.logger.log(`[Baileys] Socket session created for ${connectionId}`);
+    const conn = await this.prisma.whatsAppConnection.findUnique({ where: { id: connectionId } });
+    if (conn) {
+      await this.sessionManager.start(connectionId, conn.agentId);
+    }
   }
 
   async getQrCode(connectionId: string): Promise<QrCodeResult> {
-    this.logger.log(`[Baileys] QR code requested for ${connectionId}`);
+    const qrBase64 = this.sessionManager.getQr(connectionId) || '';
     return {
-      qrBase64: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-      status: 'QR_READY',
+      qrBase64,
+      status: qrBase64 ? 'QR_READY' : 'DISCONNECTED',
     };
   }
 
   async getPairingCode(connectionId: string, phoneNumber: string): Promise<PairingCodeResult> {
-    this.logger.log(`[Baileys] Pairing code requested for ${connectionId} on ${phoneNumber}`);
-    return { code: 'BAIL-1234' };
+    const code = await this.sessionManager.requestPairingCode(connectionId, phoneNumber);
+    return { code };
   }
 
   async getStatus(connectionId: string): Promise<ConnectionStatusResult> {
-    return { status: 'DISCONNECTED' };
+    const conn = await this.prisma.whatsAppConnection.findUnique({ where: { id: connectionId } });
+    const qr = this.sessionManager.getQr(connectionId);
+    return {
+      status: conn?.status || 'DISCONNECTED',
+      phoneNumber: conn?.phoneNumber || undefined,
+      qrBase64: qr || undefined,
+    };
   }
 
   async sendTextMessage(connectionId: string, chatId: string, text: string): Promise<SendMessageResult> {
-    this.logger.log(`[Baileys] Outbound message to ${chatId}: ${text}`);
+    const messageId = await this.sessionManager.sendTextMessage(connectionId, chatId, text);
     return {
-      messageId: `BAIL_OUT_${Date.now()}`,
+      messageId,
       timestamp: new Date(),
     };
   }
 
   async disconnect(connectionId: string): Promise<void> {
-    this.logger.log(`[Baileys] Session disconnected: ${connectionId}`);
+    await this.sessionManager.logout(connectionId);
   }
 }

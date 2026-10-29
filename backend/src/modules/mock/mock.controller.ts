@@ -16,6 +16,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { TenancyGuard } from '../../common/guards/tenancy.guard';
 import { CurrentOrgId } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
+import { normalizePhone } from '../../common/utils/phone';
 
 export class MockInboundDto {
   @IsString()
@@ -72,9 +73,11 @@ export class MockController {
 
     const externalMessageId = body.messageId || `mock_${Date.now()}_${Math.random().toString(36).substring(7)}`;
 
+    const senderPhone = normalizePhone(body.senderPhone) || body.senderPhone;
+
     return this.orchestrator.handleInboundMessage({
       agentId: body.agentId,
-      senderPhone: body.senderPhone,
+      senderPhone,
       senderName: body.senderName,
       text: body.text,
       externalMessageId,

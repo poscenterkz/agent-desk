@@ -56,3 +56,70 @@ export function pauseExpiry(pausedAt: string | null, hours: number): string | nu
     ? time
     : `${formatDialogTime(formatted)}, ${time}`;
 }
+
+export type MediaType =
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'voice'
+  | 'document'
+  | 'sticker'
+  | 'location'
+  | 'contact';
+
+export interface ParsedMedia {
+  type: MediaType | null;
+  label: string;
+  caption: string;
+  fileName?: string;
+}
+
+const MEDIA_PREFIXES: { prefix: string; type: MediaType; label: string }[] = [
+  { prefix: '[фото]', type: 'image', label: 'Фотография' },
+  { prefix: '[видео]', type: 'video', label: 'Видео' },
+  { prefix: '[голосовое сообщение]', type: 'voice', label: 'Голосовое сообщение' },
+  { prefix: '[аудио]', type: 'audio', label: 'Аудиозапись' },
+  { prefix: '[стикер]', type: 'sticker', label: 'Стикер' },
+  { prefix: '[геолокация]', type: 'location', label: 'Геолокация' },
+  { prefix: '[контакт]', type: 'contact', label: 'Контакт' },
+];
+
+export function parseMediaContent(text: string): ParsedMedia {
+  if (!text) {
+    return { type: null, label: '', caption: '' };
+  }
+
+  const docMatch = text.match(/^\[документ:\s*([^\]]+)\]\s*(.*)$/s);
+  if (docMatch) {
+    const fileName = docMatch[1].trim();
+    const caption = docMatch[2].trim();
+    return {
+      type: 'document',
+      label: fileName || 'Документ',
+      caption,
+      fileName,
+    };
+  }
+
+  for (const item of MEDIA_PREFIXES) {
+    if (text.startsWith(item.prefix)) {
+      const caption = text.slice(item.prefix.length).trim();
+      return {
+        type: item.type,
+        label: item.label,
+        caption,
+      };
+    }
+  }
+
+  return { type: null, label: '', caption: text };
+}
+
+export function formatMediaPreview(text: string): string {
+  const parsed = parseMediaContent(text);
+  if (!parsed.type) return text;
+  const label = parsed.type === 'document' && parsed.fileName
+    ? `Документ: ${parsed.fileName}`
+    : parsed.label;
+  return parsed.caption ? `${label}: ${parsed.caption}` : label;
+}

@@ -2,8 +2,19 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import {
+  FileText,
+  Image,
+  MapPin,
+  Mic,
+  Music,
+  Smartphone,
+  Smile,
+  User,
+  Video,
+} from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
-import { pluralize } from '@/lib/format';
+import { parseMediaContent, pluralize, type MediaType } from '@/lib/format';
 import type { Message } from '@/lib/types';
 
 const authors = { CLIENT: 'Клиент', AGENT: 'ИИ', OPERATOR: 'Оператор' };
@@ -12,6 +23,17 @@ const KIND_LABELS: Record<string, string> = {
   offhours: 'Нерабочее время',
   followup: 'Дожим',
   campaign: 'Рассылка',
+};
+
+const MEDIA_ICONS: Record<MediaType, typeof Image> = {
+  image: Image,
+  video: Video,
+  voice: Mic,
+  audio: Music,
+  document: FileText,
+  sticker: Smile,
+  location: MapPin,
+  contact: User,
 };
 
 export function MessageBubble({ message, onRetry }: {
@@ -30,6 +52,8 @@ export function MessageBubble({ message, onRetry }: {
   });
   const pending = message.status === 'PENDING';
   const failed = message.status === 'FAILED';
+  const parsedMedia = parseMediaContent(message.content);
+  const MediaIcon = parsedMedia.type ? MEDIA_ICONS[parsedMedia.type] : null;
 
   async function retry() {
     if (!onRetry || retrying) return;
@@ -59,8 +83,32 @@ export function MessageBubble({ message, onRetry }: {
       <div className={`max-w-full whitespace-pre-line break-words rounded-card px-3.5 py-2.5 text-sm ${
         color
       } ${pending ? 'opacity-60' : ''}`}>
-        {message.content}
+        {parsedMedia.type && MediaIcon ? (
+          <div className="flex flex-col gap-1.5">
+            <div
+              className={`inline-flex items-center gap-1.5 self-start rounded-full px-2.5 py-1 text-xs font-semibold ${
+                message.senderType === 'OPERATOR'
+                  ? 'bg-white/15 text-background'
+                  : 'bg-surface/80 text-ink shadow-sm'
+              }`}
+            >
+              <MediaIcon size={14} className="shrink-0" aria-hidden="true" />
+              <span className="truncate">{parsedMedia.label}</span>
+            </div>
+            {parsedMedia.caption && (
+              <p className="whitespace-pre-line break-words">{parsedMedia.caption}</p>
+            )}
+          </div>
+        ) : (
+          message.content
+        )}
       </div>
+      {message.senderType === 'OPERATOR' && message.origin === 'phone' && (
+        <span className="flex items-center gap-1 text-[11px] text-secondary">
+          <Smartphone size={12} aria-hidden="true" />
+          <span>Оператор · с телефона</span>
+        </span>
+      )}
       {message.senderType === 'AGENT' &&
         typeof message.tokensUsed === 'number' &&
         message.tokensUsed > 0 && (

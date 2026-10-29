@@ -236,12 +236,13 @@ export interface Agent extends AgentInput {
 }
 
 export interface WhatsAppConnection {
-  connectionId: string;
-  providerType?: string;
+  connectionId?: string;
+  providerType?: 'MOCK' | 'BAILEYS';
   status: WhatsAppStatus;
   phoneNumber?: string;
-  qrCodeBase64?: string;
-  connectedAt?: string;
+  qrCodeBase64?: string | null;
+  connectedAt?: string | null;
+  lastError?: string | null;
 }
 
 export interface Message {
@@ -254,6 +255,7 @@ export interface Message {
   tokensUsed?: number;
   knowledgeRefs?: KnowledgeRef[] | null;
   kind?: MessageKind;
+  origin?: 'phone' | null;
 }
 
 export type DialogStatus =
@@ -478,3 +480,20 @@ export interface CampaignPreviewItem {
   text: string;
   error?: string;
 }
+
+export type LlmProvider = 'openai' | 'anthropic' | 'openrouter';
+export type LlmTier = 'fast' | 'smart';
+
+export interface LlmModelItem {
+  id: string;
+  label: string;
+  provider: LlmProvider;
+  tier: LlmTier;
+  available: boolean;
+}
+
+export interface LlmModelsResponse {
+  mode: 'mock' | 'live';
+  models: LlmModelItem[];
+}
+

@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { UnrecoverableError } from 'bullmq';
 import * as dns from 'dns';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -11,7 +12,10 @@ import { KnowledgeService } from '../knowledge/knowledge.service';
 import { localDayStart } from '../../common/utils/day-start';
 import { isWithinSchedule, nextWorkStart } from '../../common/utils/schedule';
 import { LlmService, LlmConcurrencyLimitException } from '../llm/llm.service';
+import { LlmError, llmErrorMessage } from '../llm/llm-error';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
+import { InboundMessageBus } from '../whatsapp/inbound-message.bus';
+import { normalizePhone } from '../../common/utils/phone';
 import {
   OrchestratorQueueService,
   BufferJobPayload,
@@ -44,6 +48,7 @@ export class OrchestratorService implements OnModuleInit {
     @Optional() private readonly configService?: ConfigService,
     @Optional() private readonly limitsService?: LimitsService,
     @Optional() private readonly knowledgeService?: KnowledgeService,
+    @Optional() private readonly inboundBus?: InboundMessageBus,
   ) {}
 
   onModuleInit() {
@@ -51,13 +56,22 @@ export class OrchestratorService implements OnModuleInit {
     this.queueService.registerOutboundHandler(this.handleOutboundJob.bind(this));
     this.queueService.registerResumeHandler(this.handleResumeJob.bind(this));
     this.queueService.registerFollowUpHandler(this.handleFollowUpJob.bind(this));
+
+    if (this.inboundBus) {
+      this.inboundBus.stream$.subscribe((msg) => {
+        this.handleInboundMessage(msg).catch((err) => {
+          this.logger.error(`Error handling inbound message from bus: ${err?.message}`);
+        });
+      });
+    }
   }
 
   /**
    * Main entry point for inbound messages from any provider (Mock, Baileys, WABA)
    */
   async handleInboundMessage(payload: InboundPayload): Promise<{ status: string; dialogId?: string; reply?: string }> {
-    const { agentId, senderPhone, senderName, text, externalMessageId } = payload;
+    const { agentId, senderName, text, externalMessageId } = payload;
+    const senderPhone = normalizePhone(payload.senderPhone) || payload.senderPhone;
 
     // 1. Fetch Agent
     const agent = await this.prisma.agent.findUnique({
@@ -428,18 +442,20 @@ export class OrchestratorService implements OnModuleInit {
         return;
       }
 
+      const isUnrecoverable = (err instanceof LlmError && !err.retryable) || (err instanceof UnrecoverableError);
       const maxAttempts = job?.opts?.attempts ?? 3;
       const currentAttempt = (job?.attemptsMade ?? 0) + 1;
-      const isFinalAttempt = currentAttempt >= maxAttempts;
+      const isFinalAttempt = currentAttempt >= maxAttempts || isUnrecoverable;
 
       if (isFinalAttempt) {
+        const errorText = llmErrorMessage(err);
         this.logger.error(
-          `All ${maxAttempts} attempts exhausted for dialog ${dialogId}: ${err.message}. Discarding processing buffer and marking failure in Dialog.`,
+          `Dialog ${dialogId} failed permanently (attempt ${currentAttempt}/${maxAttempts}, unrecoverable: ${isUnrecoverable}): ${errorText}. Discarding processing buffer and marking failure in Dialog.`,
         );
         await this.prisma.dialog.update({
           where: { id: dialogId },
           data: {
-            lastError: err.message || 'LLM generation failed after 3 attempts',
+            lastError: errorText,
             lastErrorAt: new Date(),
           },
         });
@@ -461,6 +477,9 @@ export class OrchestratorService implements OnModuleInit {
           );
         }
 
+        if (isUnrecoverable) {
+          throw new UnrecoverableError(errorText);
+        }
         throw err;
       } else {
         this.logger.warn(
@@ -1695,17 +1714,31 @@ export class OrchestratorService implements OnModuleInit {
           content: m.content,
         }));
 
-        const llmRes = await this.llmService.generateReply(
-          agent.organizationId,
-          [
-            { role: 'system', content: systemPrompt },
-            ...history,
-          ],
-          {
-            model: agent.model || 'gpt-4o-mini',
-            temperature: agent.temperature ?? 0.5,
-          },
-        );
+        let llmRes;
+        try {
+          llmRes = await this.llmService.generateReply(
+            agent.organizationId,
+            [
+              { role: 'system', content: systemPrompt },
+              ...history,
+            ],
+            {
+              model: agent.model || 'openai/gpt-4o-mini',
+              temperature: agent.temperature ?? 0.5,
+            },
+          );
+        } catch (err: any) {
+          const errMsg = llmErrorMessage(err);
+          this.logger.warn(`AI follow-up step failed for dialog ${dialogId}: ${errMsg}`);
+          await this.prisma.dialog.update({
+            where: { id: dialogId },
+            data: {
+              lastError: errMsg,
+              lastErrorAt: new Date(),
+            },
+          });
+          return;
+        }
         content = llmRes.content || '';
         tokensUsed = (llmRes.usage?.promptTokens || 0) + (llmRes.usage?.completionTokens || 0);
       }

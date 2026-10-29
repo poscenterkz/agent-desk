@@ -1,9 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { IWhatsAppProvider } from './interfaces/whatsapp-provider.interface';
 import { MockWhatsAppProvider } from './providers/mock-whatsapp.provider';
 import { BaileysWhatsAppProvider } from './providers/baileys-whatsapp.provider';
+import { BaileysSessionManager } from './baileys/baileys-session-manager.service';
+import { normalizePhone } from '../../common/utils/phone';
 
 @Injectable()
 export class WhatsAppService {
@@ -14,6 +16,7 @@ export class WhatsAppService {
     private readonly mockProvider: MockWhatsAppProvider,
     private readonly baileysProvider: BaileysWhatsAppProvider,
     private readonly configService: ConfigService,
+    @Optional() private readonly baileysSessionManager?: BaileysSessionManager,
   ) {
     const providerName = (this.configService.get<string>('WHATSAPP_PROVIDER') || 'mock').toLowerCase();
     this.activeProvider = providerName === 'baileys' ? this.baileysProvider : this.mockProvider;
@@ -50,7 +53,18 @@ export class WhatsAppService {
   }
 
   async connect(organizationId: string, agentId: string) {
+    const providerName = (this.configService.get<string>('WHATSAPP_PROVIDER') || 'mock').toLowerCase();
     const conn = await this.getOrCreateConnection(organizationId, agentId);
+
+    if (providerName === 'baileys' && this.baileysSessionManager) {
+      const qrDataUrl = await this.baileysSessionManager.start(conn.id, agentId);
+      return {
+        connectionId: conn.id,
+        status: 'QR_READY',
+        qrCodeBase64: qrDataUrl || undefined,
+      };
+    }
+
     await this.activeProvider.initialize(conn.id);
     const qrResult = await this.activeProvider.getQrCode(conn.id);
 
@@ -66,6 +80,29 @@ export class WhatsAppService {
     };
   }
 
+  async getPairingCode(organizationId: string, agentId: string, phone: string): Promise<{ code: string }> {
+    const providerName = (this.configService.get<string>('WHATSAPP_PROVIDER') || 'mock').toLowerCase();
+    if (providerName !== 'baileys' || !this.baileysSessionManager) {
+      throw new NotFoundException('Pairing code is only available when WHATSAPP_PROVIDER is baileys');
+    }
+
+    const canonical = normalizePhone(phone);
+    if (!canonical) {
+      throw new BadRequestException('Неверный номер');
+    }
+
+    const conn = await this.getOrCreateConnection(organizationId, agentId);
+    // Pairing needs a live socket; start() resolves once it is ready (or returns at once if it already runs)
+    await this.baileysSessionManager.start(conn.id, agentId);
+
+    try {
+      const code = await this.baileysSessionManager.requestPairingCode(conn.id, canonical);
+      return { code };
+    } catch (err: any) {
+      throw new BadRequestException(err?.message || 'Не удалось получить код');
+    }
+  }
+
   async getStatus(organizationId: string, agentId: string): Promise<{
     connectionId?: string;
     providerType?: string;
@@ -73,6 +110,7 @@ export class WhatsAppService {
     phoneNumber?: string;
     qrCodeBase64?: string;
     connectedAt?: string;
+    lastError?: string | null;
   }> {
     const conn = await this.prisma.whatsAppConnection.findFirst({
       where: { organizationId, agentId },
@@ -108,6 +146,7 @@ export class WhatsAppService {
       phoneNumber: conn.phoneNumber ?? undefined,
       ...(conn.status === 'QR_READY' && qrCodeBase64 ? { qrCodeBase64 } : {}),
       connectedAt: conn.connectedAt ? conn.connectedAt.toISOString() : undefined,
+      lastError: conn.lastError ?? null,
     };
   }
 

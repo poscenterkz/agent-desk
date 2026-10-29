@@ -342,7 +342,7 @@ export class CreateAgentDto {
 
   @IsOptional()
   @IsString()
-  model?: string = 'gpt-4o-mini';
+  model?: string = 'openai/gpt-4o-mini';
 
   @IsOptional()
   @IsNumber()

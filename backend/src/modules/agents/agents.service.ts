@@ -8,6 +8,7 @@ import {
   validateFollowUpConfig,
 } from './dto/create-agent.dto';
 import { localDayStart } from '../../common/utils/day-start';
+import { resolveModel } from '../llm/models';
 
 @Injectable()
 export class AgentsService {
@@ -29,12 +30,17 @@ export class AgentsService {
     validateScheduleConfig(dto.scheduleConfig);
     validateFollowUpConfig(dto.followUpConfig);
 
+    const targetModel = dto.model ?? 'openai/gpt-4o-mini';
+    if (!resolveModel(targetModel)) {
+      throw new BadRequestException('Неизвестная модель');
+    }
+
     return this.prisma.agent.create({
       data: {
         organizationId,
         name: dto.name,
         systemPrompt: dto.systemPrompt,
-        model: dto.model ?? 'gpt-4o-mini',
+        model: targetModel,
         temperature: dto.temperature ?? 0.5,
         bufferSeconds: dto.bufferSeconds ?? 0,
         isActive: dto.isActive ?? true,
@@ -153,6 +159,12 @@ export class AgentsService {
 
     validateScheduleConfig(dto.scheduleConfig);
     validateFollowUpConfig(dto.followUpConfig);
+
+    if (dto.model !== undefined && dto.model !== null) {
+      if (!resolveModel(dto.model)) {
+        throw new BadRequestException('Неизвестная модель');
+      }
+    }
 
     return this.prisma.agent.update({
       where: { id },

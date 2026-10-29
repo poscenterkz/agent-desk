@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { OrchestratorQueueService } from '../orchestrator/orchestrator-queue.service';
 import { OrchestratorService } from '../orchestrator/orchestrator.service';
+import { llmErrorMessage } from '../llm/llm-error';
 import { ListDialogsQueryDto } from './dto/dialog-query.dto';
 
 export function createSnippet(content: string, q: string, maxLen: number = 200): string {
@@ -289,8 +290,12 @@ export class DialogsService {
       throw new BadRequestException('Агент не в режиме копилота');
     }
 
-    if (this.orchestratorService) {
-      await this.orchestratorService.generateDraft(dialogId, dialog.agentId);
+    try {
+      if (this.orchestratorService) {
+        await this.orchestratorService.generateDraft(dialogId, dialog.agentId);
+      }
+    } catch (err: any) {
+      throw new BadGatewayException(llmErrorMessage(err));
     }
 
     const updated = await this.prisma.dialog.findUnique({
@@ -493,10 +498,10 @@ export class DialogsService {
 
     // 3. Dispatch to WhatsApp recipient with transaction semantics
     try {
-      await this.whatsappService.sendMessage(dialog.agentId, dialog.clientPhone, text);
+      const sendRes = await this.whatsappService.sendMessage(dialog.agentId, dialog.clientPhone, text);
       return await this.prisma.message.update({
         where: { id: message.id },
-        data: { status: 'SENT' },
+        data: { status: 'SENT', externalId: (sendRes as any)?.messageId || null },
       });
     } catch (err: any) {
       await this.prisma.message.update({

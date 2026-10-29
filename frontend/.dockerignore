@@ -1,6 +1,8 @@
 node_modules
 .next
-.env
-.env.*
+.git
+.env*
+!*.env.example
+*.md
 .DS_Store
 npm-debug.log

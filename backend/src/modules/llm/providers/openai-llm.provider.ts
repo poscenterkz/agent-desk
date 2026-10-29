@@ -8,12 +8,16 @@ import {
   LlmToolCall,
   LlmUsage,
 } from '../interfaces/llm-provider.interface';
+import { LlmError } from '../llm-error';
+import { executeLlmWithRetry } from '../llm-retry';
+import { resolveModel } from '../models';
 
 @Injectable()
 export class OpenAiLlmProvider implements ILlmProvider {
-  private readonly logger = new Logger(OpenAiLlmProvider.name);
+  protected readonly logger = new Logger(OpenAiLlmProvider.name);
+  protected providerName = 'openai';
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(protected readonly config: ConfigService) {}
 
   async generateResponse(
     messages: LlmMessage[],
@@ -25,11 +29,26 @@ export class OpenAiLlmProvider implements ILlmProvider {
     const defaultModel = this.config.get<string>('LLM_DEFAULT_MODEL', 'gpt-4o-mini');
 
     if (!apiKey) {
-      throw new Error('OPENAI_API_KEY is not configured');
+      throw new LlmError('provider_unavailable', 'OPENAI_API_KEY is not configured', false);
     }
 
+    const requestedModel = options?.model || defaultModel;
+    const resolved = resolveModel(requestedModel);
+    const modelId = resolved?.providerModel || (requestedModel.includes('/') ? requestedModel.slice(requestedModel.indexOf('/') + 1) : requestedModel);
+
+    const isNewTokenFormat =
+      modelId.startsWith('gpt-4.1') ||
+      modelId.startsWith('o1') ||
+      modelId.startsWith('o3');
+
+    const supportsTemperature = resolved?.definition?.supportsTemperature !== false &&
+      !modelId.startsWith('o1') &&
+      !modelId.startsWith('o3');
+
+    const maxTokensValue = options?.maxTokens ?? 1000;
+
     const payload: any = {
-      model: options?.model || defaultModel,
+      model: modelId,
       messages: messages.map((m) => {
         if (m.role === 'tool') {
           return {
@@ -57,9 +76,17 @@ export class OpenAiLlmProvider implements ILlmProvider {
           content: m.content || '',
         };
       }),
-      temperature: options?.temperature ?? 0.7,
-      max_tokens: options?.maxTokens ?? 1000,
     };
+
+    if (isNewTokenFormat) {
+      payload.max_completion_tokens = maxTokensValue;
+    } else {
+      payload.max_tokens = maxTokensValue;
+    }
+
+    if (supportsTemperature) {
+      payload.temperature = options?.temperature ?? 0.7;
+    }
 
     if (options?.tools && options.tools.length > 0) {
       payload.tools = options.tools.map((t) => ({
@@ -72,46 +99,63 @@ export class OpenAiLlmProvider implements ILlmProvider {
       }));
     }
 
-    const res = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify(payload),
-      signal,
-    });
+    const timeoutMs = Number(this.config.get('LLM_TIMEOUT_MS', 60000)) || 60000;
 
-    if (!res.ok) {
-      const errText = await res.text();
-      this.logger.error(`OpenAI API request failed: ${res.status} - ${errText}`);
-      throw new Error(`OpenAI API failed: ${res.statusText}`);
-    }
+    return executeLlmWithRetry<LlmResult>(
+      async () => {
+        const res = await fetch(`${baseUrl}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+            ...this.getExtraHeaders(),
+          },
+          body: JSON.stringify(payload),
+          signal,
+        });
 
-    const data = await res.json();
-    const choice = data.choices?.[0];
-    const msg = choice?.message;
-
-    const toolCalls: LlmToolCall[] =
-      msg?.tool_calls?.map((tc: any) => ({
-        id: tc.id,
-        name: tc.function?.name,
-        arguments: tc.function?.arguments || '{}',
-      })) || [];
-
-    const content = msg?.content ?? null;
-
-    const usage: LlmUsage | undefined = data.usage
-      ? {
-          promptTokens: data.usage.prompt_tokens ?? 0,
-          completionTokens: data.usage.completion_tokens ?? 0,
+        if (!res.ok) {
+          return { res };
         }
-      : undefined;
 
-    return {
-      content,
-      toolCalls,
-      usage,
-    };
+        const data = await res.json();
+        const choice = data.choices?.[0];
+        const msg = choice?.message;
+
+        const toolCalls: LlmToolCall[] =
+          msg?.tool_calls?.map((tc: any) => ({
+            id: tc.id,
+            name: tc.function?.name,
+            arguments: tc.function?.arguments || '{}',
+          })) || [];
+
+        const content = msg?.content ?? null;
+
+        if (!content && toolCalls.length === 0) {
+          throw new LlmError('empty', 'ИИ вернул пустой ответ', false);
+        }
+
+        const usage: LlmUsage | undefined = data.usage
+          ? {
+              promptTokens: data.usage.prompt_tokens ?? 0,
+              completionTokens: data.usage.completion_tokens ?? 0,
+            }
+          : undefined;
+
+        return {
+          res,
+          data: {
+            content,
+            toolCalls,
+            usage,
+          },
+        };
+      },
+      { timeoutMs, signal },
+    );
+  }
+
+  protected getExtraHeaders(): Record<string, string> {
+    return {};
   }
 }

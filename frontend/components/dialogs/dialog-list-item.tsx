@@ -1,5 +1,5 @@
 import { Badge } from '@/components/ui';
-import { formatDialogTime } from '@/lib/format';
+import { formatDialogTime, formatMediaPreview } from '@/lib/format';
 import type { Dialog } from '@/lib/types';
 import { UserRound } from 'lucide-react';
 
@@ -140,7 +140,7 @@ export function DialogListItem({
             {matched ? (
               <span>{highlightMatch(matched.content, searchQuery)}</span>
             ) : last ? (
-              prefix + last.content
+              prefix + formatMediaPreview(last.content)
             ) : (
               'Диалог начат'
             )}

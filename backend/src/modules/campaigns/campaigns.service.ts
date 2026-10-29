@@ -20,6 +20,7 @@ import {
   parseRecipientsCsv,
   renderCampaignTemplate,
 } from '../../common/utils/csv-parser';
+import { normalizePhone } from '../../common/utils/phone';
 import {
   CreateCampaignDto,
   UpdateCampaignDto,
@@ -217,14 +218,11 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    // Find or create dialog. Inbound messages key dialogs by "+<digits>", recipients store bare digits,
-    // so look up both forms and create with the "+" form to avoid a second dialog when the client replies.
-    const chatPhone = `+${recipient.phone}`;
-    const findByPhone = (clientPhone: string) =>
-      this.prisma.dialog.findUnique({
-        where: { agentId_clientPhone: { agentId: campaign.agentId, clientPhone } },
-      });
-    let dialog = (await findByPhone(chatPhone)) ?? (await findByPhone(recipient.phone));
+    // Find or create dialog with canonical +digits phone format
+    const chatPhone = normalizePhone(recipient.phone) || `+${recipient.phone}`;
+    let dialog = await this.prisma.dialog.findUnique({
+      where: { agentId_clientPhone: { agentId: campaign.agentId, clientPhone: chatPhone } },
+    });
 
     if (!dialog) {
       dialog = await this.prisma.dialog.create({
@@ -261,7 +259,7 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
     }
 
     try {
-      await this.whatsappService.sendMessage(campaign.agentId, recipient.phone, rendered.text);
+      const sendRes = await this.whatsappService.sendMessage(campaign.agentId, recipient.phone, rendered.text);
 
       const sentAt = new Date();
       await this.prisma.message.create({
@@ -272,6 +270,7 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
           content: rendered.text,
           tokensUsed: 0,
           kind: 'campaign',
+          externalId: (sendRes as any)?.messageId || null,
           createdAt: sentAt,
         },
       });

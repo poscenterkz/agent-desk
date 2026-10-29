@@ -15,6 +15,10 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { TeamModule } from './modules/team/team.module';
 import { CampaignsModule } from './modules/campaigns/campaigns.module';
+import { HealthModule } from './modules/health/health.module';
+import { validateEnv } from './config/env.validation';
+
+const isProd = process.env.NODE_ENV === 'production';
 
 @Module({
   imports: [
@@ -22,6 +26,7 @@ import { CampaignsModule } from './modules/campaigns/campaigns.module';
       isGlobal: true,
       envFilePath: ['.env', '../.env'],
       expandVariables: true,
+      validate: validateEnv,
     }),
     RedisModule,
     PrismaModule,
@@ -32,12 +37,13 @@ import { CampaignsModule } from './modules/campaigns/campaigns.module';
     LlmModule,
     OrchestratorModule,
     DialogsModule,
-    MockModule,
+    ...(isProd ? [] : [MockModule]),
     FunctionsModule,
     AnalyticsModule,
     KnowledgeModule,
     TeamModule,
     CampaignsModule,
+    HealthModule,
   ],
 })
 export class AppModule {}

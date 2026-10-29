@@ -144,14 +144,30 @@ model WhatsAppConnection {
   phoneNumber          String?
   status               ConnectionStatus @default(DISCONNECTED)
   encryptedCredentials String?          @db.Text
+  lastError            String?          @db.Text
   connectedAt          DateTime?
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
 
   organization         Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   agent                Agent            @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  authKeys             WhatsAppAuthKey[]
 
   @@map("whatsapp_connections")
+}
+
+model WhatsAppAuthKey {
+  connectionId String             @db.Uuid
+  type         String
+  keyId        String
+  value        String             @db.Text
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  connection   WhatsAppConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, type, keyId])
+  @@map("whatsapp_auth_keys")
 }
 
 model Dialog {
@@ -205,6 +221,8 @@ model Message {
   status      MessageStatus    @default(SENT)
   knowledgeRefs Json?
   kind        String           @default("normal") // normal | limit | offhours | followup | campaign
+  externalId  String?
+  origin      String?
   createdAt   DateTime         @default(now())
 
   dialog      Dialog           @relation(fields: [dialogId], references: [id], onDelete: Cascade)

@@ -4,7 +4,7 @@ export const defaultAgent: AgentInput = {
   name: '',
   isActive: true,
   systemPrompt: '',
-  model: 'gpt-4o-mini',
+  model: 'openai/gpt-4o-mini',
   temperature: 0.5,
   bufferSeconds: 0,
   contextConfig: { maxMessages: 30, maxAgeHours: 0 },

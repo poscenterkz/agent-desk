@@ -24,6 +24,7 @@ import type {
   KnowledgeSearchResult,
   KnowledgeSource,
   KnowledgeSourceSummary,
+  LlmModelsResponse,
   Message,
   PublicInvitation,
   TeamInvitation,
@@ -58,7 +59,29 @@ export function clearSession(): void {
   localStorage.removeItem(USER_KEY);
 }
 
-const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const base = process.env.NEXT_PUBLIC_API_URL !== undefined
+  ? process.env.NEXT_PUBLIC_API_URL
+  : 'http://localhost:4000';
+
+const FALLBACK_LLM_MODELS: LlmModelsResponse = {
+  mode: 'mock',
+  models: [
+    {
+      id: 'openai/gpt-4o-mini',
+      label: 'GPT-4o Mini',
+      provider: 'openai',
+      tier: 'fast',
+      available: true,
+    },
+    {
+      id: 'openai/gpt-4o',
+      label: 'GPT-4o',
+      provider: 'openai',
+      tier: 'smart',
+      available: true,
+    },
+  ],
+};
 
 let refreshPromise: Promise<string | null> | null = null;
 let redirectingToLogin = false;
@@ -184,6 +207,17 @@ export const api = {
     `/api/agents/${encodeURIComponent(id)}/whatsapp/mock-scan`,
     { method: 'POST' },
   ),
+  pairingCode: (id: string, phone: string) => request<{ code: string }>(
+    `/api/agents/${encodeURIComponent(id)}/whatsapp/pairing-code`,
+    { method: 'POST', body: body({ phone }) },
+  ),
+  getLlmModels: async (): Promise<LlmModelsResponse> => {
+    try {
+      return await request<LlmModelsResponse>('/api/llm/models');
+    } catch {
+      return FALLBACK_LLM_MODELS;
+    }
+  },
   dialogs: (params?: DialogsQueryParams | string) => {
     if (typeof params === 'string') {
       return request<Dialog[]>(

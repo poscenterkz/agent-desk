@@ -123,7 +123,7 @@ export function ChatView({
               <Badge tone="error" className="mb-1.5">
                 ИИ не смог ответить · {formatDialogTime(dialog.lastErrorAt)}
               </Badge>
-              <p className="max-w-full truncate text-xs text-error-ink" title={dialog.lastError}>
+              <p className="max-w-full break-words text-xs text-error-ink" title={dialog.lastError}>
                 {dialog.lastError}
               </p>
             </div>

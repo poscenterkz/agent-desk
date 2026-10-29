@@ -25,7 +25,13 @@ import { defaultAgent, normalizeAgent } from '@/lib/agent';
 import { api } from '@/lib/api';
 import { useCurrentRole } from '@/lib/hooks/use-current-role';
 import { validateIntervals } from '@/lib/schedule';
-import type { AgentInput, DayOfWeek } from '@/lib/types';
+import type {
+  AgentInput,
+  DayOfWeek,
+  LlmModelItem,
+  LlmModelsResponse,
+  LlmProvider,
+} from '@/lib/types';
 
 const variables = ['client_name', 'client_phone', 'current_date', 'current_time'];
 const delayModes = [
@@ -68,13 +74,29 @@ type ErrorField =
   | 'knowledgeMaxChars'
   | 'offHoursMessage'
   | 'schedule'
-  | 'followUps';
+  | 'followUps'
+  | 'model';
 type Errors = Partial<Record<ErrorField, string>> & {
   prompts?: Record<string, { name?: string; content?: string }>;
 };
 const labelClass = 'flex min-w-0 flex-col gap-1.5 text-[13px] font-semibold text-tertiary';
 const hintClass = 'text-xs font-normal leading-relaxed text-secondary';
 const headingClass = 'text-[17px] font-extrabold';
+
+const PROVIDER_ORDER: { key: LlmProvider; label: string }[] = [
+  { key: 'openai', label: 'OpenAI' },
+  { key: 'anthropic', label: 'Anthropic' },
+  { key: 'openrouter', label: 'OpenRouter' },
+];
+
+function resolveModelId(rawModel: string, models: LlmModelItem[]): string {
+  if (!rawModel) return '';
+  const exact = models.find(m => m.id === rawModel);
+  if (exact) return exact.id;
+  const suffix = models.find(m => m.id.endsWith('/' + rawModel));
+  if (suffix) return suffix.id;
+  return rawModel;
+}
 
 function validate(agent: AgentInput): Errors {
   const errors: Errors = {};
@@ -250,6 +272,10 @@ export function AgentForm({ agentId }: { agentId?: string }) {
   const [loadError, setLoadError] = useState('');
   const [revision, setRevision] = useState(0);
   const [functionsCount, setFunctionsCount] = useState(0);
+  const [llmModels, setLlmModels] = useState<LlmModelsResponse>({
+    mode: 'mock',
+    models: [],
+  });
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const dirty = JSON.stringify(agent) !== JSON.stringify(initial);
   const switchContainer = 'flex min-h-11 items-center justify-between gap-3 ' +
@@ -284,6 +310,16 @@ export function AgentForm({ agentId }: { agentId?: string }) {
       keywordConfig: { ...current.keywordConfig, ...patch },
     }));
   }
+
+  useEffect(() => {
+    let cancelled = false;
+    api.getLlmModels().then(data => {
+      if (!cancelled) setLlmModels(data);
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!agentId) return;
@@ -356,14 +392,34 @@ export function AgentForm({ agentId }: { agentId?: string }) {
     }
     setSaving(true);
     setError('');
+    const payload = {
+      ...agent,
+      model: resolveModelId(agent.model, llmModels.models),
+    };
     try {
-      const result = agentId ? await api.updateAgent(agentId, agent) : await api.createAgent(agent);
+      const result = agentId
+        ? await api.updateAgent(agentId, payload)
+        : await api.createAgent(payload);
       const normalized = normalizeAgent(result);
       setAgent(normalized);
       setInitial(normalized);
       if (!agentId) router.replace(`/dashboard/agents/${encodeURIComponent(result.id)}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось сохранить агента');
+      const msg = err instanceof Error ? err.message : 'Не удалось сохранить агента';
+      if (
+        msg.includes('модел') ||
+        msg.includes('Провайдер не настроен') ||
+        msg.toLowerCase().includes('model')
+      ) {
+        setErrors(prev => ({ ...prev, model: msg }));
+        requestAnimationFrame(() => {
+          const modelField = document.getElementById('agent-model-select');
+          modelField?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          modelField?.focus();
+        });
+      } else {
+        setError(msg);
+      }
     } finally {
       setSaving(false);
     }
@@ -394,6 +450,10 @@ export function AgentForm({ agentId }: { agentId?: string }) {
   }
 
   const title = agentId ? initial.name : 'Новый агент';
+  const resolvedSelected = resolveModelId(agent.model, llmModels.models);
+  const matchedModel = llmModels.models.find(m => m.id === resolvedSelected);
+  const isUnknown = Boolean(resolvedSelected && !matchedModel);
+  const isUnavailable = Boolean(matchedModel && !matchedModel.available);
   return (
     <div className="mx-auto max-w-[1240px] px-4 py-8 md:px-10 md:pb-12">
       <form onSubmit={save} noValidate className="flex flex-col gap-6">
@@ -507,14 +567,50 @@ export function AgentForm({ agentId }: { agentId?: string }) {
             />
             <Card className="flex flex-col gap-[18px]">
               <h2 className={headingClass}>Модель</h2>
+              {llmModels.mode === 'mock' && (
+                <div className="rounded-control bg-info p-3 text-xs leading-relaxed text-info-ink">
+                  Демо-режим LLM: ответы генерируются встроенным
+                  эмулятором. Для работы с реальными моделями настройте
+                  OPENAI_API_KEY / ANTHROPIC_API_KEY / OPENROUTER_API_KEY
+                  в бэкенде
+                </div>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className={labelClass}>
                   Модель
-                  <Select value={agent.model} onChange={e => setAgent({ ...agent, model: e.target.value })}>
-                    <option value="gpt-4o-mini">gpt-4o-mini</option>
-                    <option value="gpt-4o">gpt-4o</option>
-                    <option value="claude-3-5-sonnet">claude-3-5-sonnet</option>
+                  <Select
+                    id="agent-model-select"
+                    value={resolvedSelected}
+                    aria-invalid={Boolean(errors.model)}
+                    onChange={e => setAgent({ ...agent, model: e.target.value })}
+                  >
+                    {PROVIDER_ORDER.map(({ key, label }) => {
+                      const group = llmModels.models.filter(m => m.provider === key);
+                      if (group.length === 0) return null;
+                      return (
+                        <optgroup key={key} label={label}>
+                          {group.map(m => (
+                            <option key={m.id} value={m.id} disabled={!m.available}>
+                              {m.label} · {m.tier === 'fast' ? 'быстрая' : 'умная'}
+                              {!m.available ? ' — нет ключа' : ''}
+                            </option>
+                          ))}
+                        </optgroup>
+                      );
+                    })}
+                    {isUnknown && (
+                      <option value={resolvedSelected} disabled>
+                        {resolvedSelected} (недоступна)
+                      </option>
+                    )}
                   </Select>
+                  <FieldError text={errors.model} />
+                  {(isUnknown || isUnavailable) && (
+                    <span className="text-xs font-normal text-warning-dark">
+                      Выбранная модель недоступна на сервере.
+                      При сохранении выберите одну из доступных
+                    </span>
+                  )}
                 </label>
                 <label className={labelClass}>
                   <span>Температура: <span className="font-mono">{agent.temperature}</span></span>

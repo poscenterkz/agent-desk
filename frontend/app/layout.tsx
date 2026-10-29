@@ -12,8 +12,13 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Agent Desk',
-  description: 'ИИ-агенты для WhatsApp',
+  title: {
+    default: 'Agent Desk — Панель управления ИИ-агентами',
+    template: '%s · Agent Desk',
+  },
+  description:
+    'Автоматизация клиентской поддержки и продаж ' +
+    'через WhatsApp с помощью ИИ-агентов',
 };
 
 export const viewport: Viewport = {

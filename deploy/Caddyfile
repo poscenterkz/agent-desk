@@ -1,0 +1,11 @@
+{$DOMAIN:localhost} {
+    # Route API and healthcheck requests directly to backend
+    handle /api* {
+        reverse_proxy backend:4000
+    }
+
+    # Route all other web traffic to frontend Next.js app
+    handle {
+        reverse_proxy frontend:3000
+    }
+}
