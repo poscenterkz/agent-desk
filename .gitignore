@@ -12,3 +12,5 @@ doc_cache/
 downloaded_chunks/
 turbopack_chunks/
 *.tsbuildinfo
+
+.taste-skill/

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, setSession } from '@/lib/api';
 import { Button, Input } from '@/components/ui';
@@ -13,6 +13,14 @@ export default function LoginPage() {
   const [organizationName, setOrganizationName] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // The landing page links here with ?mode=register&org=<name>
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') === 'register') setRegister(true);
+    const org = params.get('org');
+    if (org) setOrganizationName(org.slice(0, 120));
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
