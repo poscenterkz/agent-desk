@@ -33,4 +33,15 @@ module.exports = {
     reviver: (_k, v) => v,
   },
   initAuthCreds: jest.fn(() => ({})),
+  makeCacheableSignalKeyStore: jest.fn((keys) => keys),
+  proto: {
+    Message: {
+      AppStateSyncKeyData: {
+        fromObject: jest.fn((v) => v),
+      },
+    },
+  },
+  WAMessageStubType: {
+    CIPHERTEXT: 2,
+  },
 };

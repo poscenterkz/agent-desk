@@ -469,6 +469,14 @@ export function WhatsAppPanel({
           </Button>
         )}
 
+        {connection?.aiDemoBlocked && status === 'CONNECTED' && (
+          <div className="rounded-control bg-warning p-3 text-xs leading-relaxed text-warning-dark">
+            {'ИИ в демо-режиме: ответы клиентам не отправляются. '}
+            {'Чтобы агент начал отвечать, администратор сервера '}
+            {'должен добавить ключ ИИ.'}
+          </div>
+        )}
+
         <div className="rounded-control bg-warning p-3 text-xs leading-relaxed text-warning-dark">
           Неофициальное подключение. WhatsApp может
           заблокировать номер — задержки и «печатает…»

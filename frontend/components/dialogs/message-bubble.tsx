@@ -144,9 +144,15 @@ export function MessageBubble({ message, onRetry }: {
       {pending && <span role="status" className="text-xs text-secondary">Отправка…</span>}
       {failed && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-error-ink">
-          <span>Не доставлено</span>
+          <span>Не отправлено</span>
           {onRetry && (
-            <Button type="button" size="sm" variant="ghost" disabled={retrying} onClick={() => void retry()}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={retrying}
+              onClick={() => void retry()}
+            >
               {retrying ? 'Отправка…' : 'Повторить'}
             </Button>
           )}

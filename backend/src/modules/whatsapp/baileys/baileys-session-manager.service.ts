@@ -10,6 +10,8 @@ import makeWASocket, {
   DisconnectReason,
   WASocket,
   proto,
+  makeCacheableSignalKeyStore,
+  WAMessageStubType,
 } from '@whiskeysockets/baileys';
 import * as pino from 'pino';
 import * as qrcode from 'qrcode';
@@ -22,6 +24,33 @@ import { useDbAuthState } from './db-auth-state';
 import { extractBaileysMessage } from './message-extractor';
 import { jidToPhone, normalizePhone, phoneToJid } from '../../../common/utils/phone';
 
+export class MemoryCacheStore {
+  private cache = new Map<string, { value: any; expiresAt: number }>();
+  constructor(private readonly ttlMs: number = 10 * 60 * 1000) {}
+
+  get<T>(key: string): T | undefined {
+    const item = this.cache.get(key);
+    if (!item) return undefined;
+    if (Date.now() > item.expiresAt) {
+      this.cache.delete(key);
+      return undefined;
+    }
+    return item.value as T;
+  }
+
+  set<T>(key: string, value: T): void {
+    this.cache.set(key, { value, expiresAt: Date.now() + this.ttlMs });
+  }
+
+  del(key: string): void {
+    this.cache.delete(key);
+  }
+
+  flushAll(): void {
+    this.cache.clear();
+  }
+}
+
 @Injectable()
 export class BaileysSessionManager implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(BaileysSessionManager.name);
@@ -30,6 +59,8 @@ export class BaileysSessionManager implements OnApplicationBootstrap, OnModuleDe
   private readonly reconnectAttempts = new Map<string, number>();
   private readonly reconnectTimers = new Map<string, NodeJS.Timeout>();
   private readonly reconnectDelays = [2000, 5000, 15000, 30000, 60000];
+  private readonly failedDecryptions = new Map<string, { count: number; lastReportedAt: number }>();
+  private readonly retryCaches = new Map<string, MemoryCacheStore>();
 
   constructor(
     private readonly config: ConfigService,
@@ -93,12 +124,18 @@ export class BaileysSessionManager implements OnApplicationBootstrap, OnModuleDe
     }
 
     const { state, saveCreds } = await useDbAuthState(connectionId, this.prisma, this.crypto);
+    const pinoLogger = (pino as any)({ level: 'silent' });
 
     const socketFactory = factory || makeWASocket;
     const sock: WASocket = socketFactory({
-      auth: state,
+      auth: {
+        creds: state.creds,
+        keys: makeCacheableSignalKeyStore(state.keys, pinoLogger),
+      },
       printQRInTerminal: false,
-      logger: (pino as any)({ level: 'silent' }),
+      logger: pinoLogger,
+      getMessage: async (key: any) => this.getMessage(key),
+      msgRetryCounterCache: this.getRetryCache(connectionId),
     });
 
     this.sockets.set(connectionId, sock);
@@ -119,6 +156,13 @@ export class BaileysSessionManager implements OnApplicationBootstrap, OnModuleDe
 
       sock.ev.on('creds.update', async () => {
         await saveCreds();
+      });
+
+      // Only the history WhatsApp sends right after linking tells which chats existed before us.
+      // chats.upsert also fires for brand-new clients, so it must not feed the known-chats list.
+      sock.ev.on('messaging-history.set', async (payload: any) => {
+        const chats = payload?.chats || [];
+        await this.recordKnownChats(connectionId, chats);
       });
 
       sock.ev.on('connection.update', async (update) => {
@@ -188,6 +232,9 @@ export class BaileysSessionManager implements OnApplicationBootstrap, OnModuleDe
           if (isLoggedOut) {
             // Delete creds and auth keys
             await this.prisma.whatsAppAuthKey.deleteMany({ where: { connectionId } });
+            await this.prisma.whatsAppKnownChat.deleteMany({ where: { connectionId } }).catch(() => {});
+            this.failedDecryptions.delete(connectionId);
+            this.retryCaches.delete(connectionId);
             await this.prisma.whatsAppConnection.update({
               where: { id: connectionId },
               data: {
@@ -248,6 +295,10 @@ export class BaileysSessionManager implements OnApplicationBootstrap, OnModuleDe
 
         for (const rawMsg of messages) {
           try {
+            if ((rawMsg as any)?.messageStubType === WAMessageStubType.CIPHERTEXT) {
+              this.recordFailedDecryption(connectionId);
+            }
+
             const extracted = extractBaileysMessage(rawMsg);
             if (!extracted) {
               continue;
@@ -385,6 +436,9 @@ export class BaileysSessionManager implements OnApplicationBootstrap, OnModuleDe
     this.qrCodes.delete(connectionId);
 
     await this.prisma.whatsAppAuthKey.deleteMany({ where: { connectionId } });
+    await this.prisma.whatsAppKnownChat.deleteMany({ where: { connectionId } }).catch(() => {});
+    this.failedDecryptions.delete(connectionId);
+    this.retryCaches.delete(connectionId);
     await this.prisma.whatsAppConnection.update({
       where: { id: connectionId },
       data: {
@@ -430,5 +484,88 @@ export class BaileysSessionManager implements OnApplicationBootstrap, OnModuleDe
     const cleanDigits = canonical.replace(/\D/g, '');
     const code = await sock.requestPairingCode(cleanDigits);
     return code;
+  }
+
+  async getMessage(key: { id?: string | null }): Promise<{ conversation: string } | undefined> {
+    if (!key?.id) return undefined;
+    const msg = await this.prisma.message.findFirst({
+      where: { externalId: key.id },
+      select: { content: true },
+    });
+    if (msg?.content) {
+      return { conversation: msg.content };
+    }
+    return undefined;
+  }
+
+  private getRetryCache(connectionId: string): MemoryCacheStore {
+    let cache = this.retryCaches.get(connectionId);
+    if (!cache) {
+      cache = new MemoryCacheStore(10 * 60 * 1000);
+      this.retryCaches.set(connectionId, cache);
+    }
+    return cache;
+  }
+
+  private async recordKnownChats(connectionId: string, rawChats: any[]): Promise<void> {
+    if (!Array.isArray(rawChats) || rawChats.length === 0) {
+      return;
+    }
+
+    // The link time survives restarts: the first signal keys are written when the number is linked.
+    const firstKey = await this.prisma.whatsAppAuthKey.aggregate({
+      where: { connectionId },
+      _min: { createdAt: true },
+    });
+    const linkedAt = firstKey._min.createdAt?.getTime() ?? Date.now();
+
+    const phones: string[] = [];
+    for (const chat of rawChats) {
+      // A chat whose last activity is after linking is a new client, not an old contact
+      const ts = Number(chat?.conversationTimestamp?.toNumber?.() ?? chat?.conversationTimestamp ?? 0);
+      if (ts > 0 && ts * 1000 >= linkedAt) {
+        continue;
+      }
+      const rawJid = chat?.id;
+      let phone = jidToPhone(rawJid);
+      if (!phone && (chat as any)?.phoneNumberJid) {
+        phone = jidToPhone((chat as any).phoneNumberJid);
+      }
+      if (phone) {
+        phones.push(phone);
+      }
+    }
+
+    if (phones.length === 0) return;
+
+    try {
+      await this.prisma.whatsAppKnownChat.createMany({
+        data: phones.map((phone) => ({
+          connectionId,
+          phone,
+        })),
+        skipDuplicates: true,
+      });
+    } catch (err: any) {
+      this.logger.error(`Failed to record known chats for connection ${connectionId}: ${err.message}`);
+    }
+  }
+
+  private recordFailedDecryption(connectionId: string) {
+    let stats = this.failedDecryptions.get(connectionId);
+    if (!stats) {
+      stats = { count: 0, lastReportedAt: 0 };
+      this.failedDecryptions.set(connectionId, stats);
+    }
+    stats.count++;
+
+    const now = Date.now();
+    if (stats.count > 20 && now - stats.lastReportedAt >= 10 * 60 * 1000) {
+      this.logger.warn(
+        `Connection ${connectionId}: High rate of failed message decryptions (${stats.count} ciphertext stubs in last window)`,
+      );
+      stats.lastReportedAt = now;
+      stats.count = 0;
+    }
   }
 }

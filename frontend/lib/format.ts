@@ -42,6 +42,7 @@ export function pauseReasonLabel(reason: import('./types').PauseReason): string 
   if (reason === 'OPERATOR_INTERVENTION') return 'оператор ответил';
   if (reason === 'STOP_PHRASE') return 'клиент написал стоп-фразу';
   if (reason === 'FUNCTION') return 'сработала функция';
+  if (reason === 'FILTERED') return 'старый чат или стоп-лист';
   return 'пауза вручную';
 }
 
@@ -122,4 +123,21 @@ export function formatMediaPreview(text: string): string {
     ? `Документ: ${parsed.fileName}`
     : parsed.label;
   return parsed.caption ? `${label}: ${parsed.caption}` : label;
+}
+
+export function normalizePhone(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') {
+    return null;
+  }
+  if (/[^\d+\s()\-.,]/.test(raw)) {
+    return null;
+  }
+  let digits = raw.replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('8')) {
+    digits = '7' + digits.slice(1);
+  }
+  if (digits.length < 10 || digits.length > 15) {
+    return null;
+  }
+  return `+${digits}`;
 }

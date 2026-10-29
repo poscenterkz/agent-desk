@@ -464,6 +464,7 @@ export class DialogsService {
       assigneeId: nextAssigneeId,
       followUpStep: 0,
       followUpAt: null,
+      ...(shouldUnpause ? { filterOverridden: true } : {}),
     };
 
     if (fromDraft) {
@@ -563,6 +564,7 @@ export class DialogsService {
           isPaused: false,
           pausedAt: null,
           pauseReason: null,
+          filterOverridden: true,
         },
       });
     }

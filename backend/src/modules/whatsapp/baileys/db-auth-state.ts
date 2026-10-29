@@ -1,4 +1,4 @@
-import { AuthenticationCreds, AuthenticationState, BufferJSON, initAuthCreds } from '@whiskeysockets/baileys';
+import { AuthenticationCreds, AuthenticationState, BufferJSON, initAuthCreds, proto } from '@whiskeysockets/baileys';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CryptoService } from '../../crypto/crypto.service';
 
@@ -52,7 +52,12 @@ export async function useDbAuthState(
         for (const row of rows) {
           try {
             const decrypted = crypto.decrypt(row.value);
-            data[row.keyId] = JSON.parse(decrypted, BufferJSON.reviver);
+            let value = JSON.parse(decrypted, BufferJSON.reviver);
+            // Baileys expects app state keys as protobuf objects, as its own file store returns them
+            if (type === 'app-state-sync-key' && value) {
+              value = proto.Message.AppStateSyncKeyData.fromObject(value);
+            }
+            data[row.keyId] = value;
           } catch {
             // Ignore parse/decrypt error on single key
           }

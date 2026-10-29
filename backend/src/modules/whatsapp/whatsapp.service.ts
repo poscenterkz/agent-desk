@@ -6,6 +6,7 @@ import { MockWhatsAppProvider } from './providers/mock-whatsapp.provider';
 import { BaileysWhatsAppProvider } from './providers/baileys-whatsapp.provider';
 import { BaileysSessionManager } from './baileys/baileys-session-manager.service';
 import { normalizePhone } from '../../common/utils/phone';
+import { LlmService } from '../llm/llm.service';
 
 @Injectable()
 export class WhatsAppService {
@@ -17,6 +18,7 @@ export class WhatsAppService {
     private readonly baileysProvider: BaileysWhatsAppProvider,
     private readonly configService: ConfigService,
     @Optional() private readonly baileysSessionManager?: BaileysSessionManager,
+    @Optional() private readonly llmService?: LlmService,
   ) {
     const providerName = (this.configService.get<string>('WHATSAPP_PROVIDER') || 'mock').toLowerCase();
     this.activeProvider = providerName === 'baileys' ? this.baileysProvider : this.mockProvider;
@@ -111,6 +113,7 @@ export class WhatsAppService {
     qrCodeBase64?: string;
     connectedAt?: string;
     lastError?: string | null;
+    aiDemoBlocked?: boolean;
   }> {
     const conn = await this.prisma.whatsAppConnection.findFirst({
       where: { organizationId, agentId },
@@ -139,6 +142,9 @@ export class WhatsAppService {
       }
     }
 
+    const isMockLlm = typeof this.llmService?.getMode === 'function' ? this.llmService.getMode() === 'mock' : false;
+    const aiDemoBlocked = !!(isMockLlm && conn.providerType === 'BAILEYS');
+
     return {
       connectionId: conn.id,
       providerType: conn.providerType,
@@ -147,6 +153,7 @@ export class WhatsAppService {
       ...(conn.status === 'QR_READY' && qrCodeBase64 ? { qrCodeBase64 } : {}),
       connectedAt: conn.connectedAt ? conn.connectedAt.toISOString() : undefined,
       lastError: conn.lastError ?? null,
+      aiDemoBlocked,
     };
   }
 

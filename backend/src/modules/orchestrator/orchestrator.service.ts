@@ -166,6 +166,40 @@ export class OrchestratorService implements OnModuleInit {
       return { status: 'DIALOG_BANNED', dialogId: existingDialog.id };
     }
 
+    // Reply Filter check (Stage 19 Item 19.2)
+    let isFiltered = false;
+    const isOverridden = existingDialog?.filterOverridden ?? false;
+
+    if (!isOverridden) {
+      const replyFilter = (agent.replyFilter as any) || { skipExistingChats: true, stopList: [] };
+      const stopList = Array.isArray(replyFilter.stopList) ? replyFilter.stopList : [];
+      const skipExistingChats = replyFilter.skipExistingChats ?? true;
+
+      const normalizedSender = normalizePhone(senderPhone);
+      if (stopList.some((p: string) => normalizePhone(p) === normalizedSender)) {
+        isFiltered = true;
+      }
+
+      if (!isFiltered && skipExistingChats && this.prisma.whatsAppConnection && this.prisma.whatsAppKnownChat) {
+        const connection = await this.prisma.whatsAppConnection.findFirst({
+          where: { agentId },
+        });
+        if (connection) {
+          const knownChat = await this.prisma.whatsAppKnownChat.findUnique({
+            where: {
+              connectionId_phone: {
+                connectionId: connection.id,
+                phone: senderPhone,
+              },
+            },
+          });
+          if (knownChat) {
+            isFiltered = true;
+          }
+        }
+      }
+    }
+
     const trimmedSenderName = senderName && senderName.trim().length > 0 ? senderName.trim() : undefined;
 
     // 3. Find or create Dialog using atomic upsert (Item 7)
@@ -179,6 +213,9 @@ export class OrchestratorService implements OnModuleInit {
       update: {
         lastMessageAt: new Date(),
         ...(trimmedSenderName ? { clientName: trimmedSenderName } : {}),
+        ...(isFiltered && !existingDialog?.isPaused
+          ? { isPaused: true, pauseReason: 'FILTERED', pausedAt: new Date() }
+          : {}),
       },
       create: {
         organizationId: agent.organizationId,
@@ -187,8 +224,11 @@ export class OrchestratorService implements OnModuleInit {
         externalChatId: senderPhone,
         clientPhone: senderPhone,
         clientName: trimmedSenderName || 'WhatsApp User',
-        isPaused: false,
+        isPaused: isFiltered,
         isBanned: false,
+        pauseReason: isFiltered ? 'FILTERED' : null,
+        pausedAt: isFiltered ? new Date() : null,
+        filterOverridden: false,
         lastMessageAt: new Date(),
       },
     });
@@ -260,6 +300,11 @@ export class OrchestratorService implements OnModuleInit {
         lastMessageAt: new Date(),
       },
     });
+
+    if (isFiltered) {
+      this.logger.log(`Dialog ${dialog.id} is filtered by replyFilter rules. Inbound saved, AI reply skipped.`);
+      return { status: 'DIALOG_PAUSED', dialogId: dialog.id };
+    }
 
     // Keyword check for stopPhrases in client message (Stage 5 Item 5)
     const keywordConfig = agent.keywordConfig as any;
@@ -532,6 +577,22 @@ export class OrchestratorService implements OnModuleInit {
       return;
     }
 
+    // Demo LLM Protection (Stage 19 Item 19.1)
+    const connection = this.prisma.whatsAppConnection
+      ? await this.prisma.whatsAppConnection.findFirst({
+          where: { agentId },
+        })
+      : null;
+    const isMockLlm = typeof this.llmService?.getMode === 'function' ? this.llmService.getMode() === 'mock' : false;
+    if (isMockLlm && connection?.providerType === 'BAILEYS') {
+      this.logger.warn(`Outbound job ${outboundJobId} cancelled: AI demo mode blocked for BAILEYS`);
+      await this.prisma.outboundJob.update({
+        where: { id: outboundJobId },
+        data: { status: 'CANCELLED' },
+      });
+      return;
+    }
+
     // 3. Dispatch to WhatsApp
     try {
       await this.whatsappService.sendMessage(agentId, clientPhone, content);
@@ -719,10 +780,13 @@ export class OrchestratorService implements OnModuleInit {
                 });
 
                 try {
-                  await this.whatsappService.sendMessage(agentId, dialog.clientPhone, limitMessage);
+                  const sendRes = await this.whatsappService.sendMessage(agentId, dialog.clientPhone, limitMessage);
                   await this.prisma.message.update({
                     where: { id: assistantMessage.id },
-                    data: { status: 'SENT' },
+                    data: {
+                      status: 'SENT',
+                      externalId: (sendRes as any)?.messageId || null,
+                    },
                   });
                 } catch (err: any) {
                   this.logger.error(`Failed to send limit message: ${err.message}`);
@@ -781,10 +845,13 @@ export class OrchestratorService implements OnModuleInit {
                 });
 
                 try {
-                  await this.whatsappService.sendMessage(agentId, dialog.clientPhone, offHoursMessage);
+                  const sendRes = await this.whatsappService.sendMessage(agentId, dialog.clientPhone, offHoursMessage);
                   await this.prisma.message.update({
                     where: { id: offMessage.id },
-                    data: { status: 'SENT' },
+                    data: {
+                      status: 'SENT',
+                      externalId: (sendRes as any)?.messageId || null,
+                    },
                   });
                 } catch (err: any) {
                   this.logger.error(`Failed to send offhours message: ${err.message}`);
@@ -1292,6 +1359,46 @@ export class OrchestratorService implements OnModuleInit {
         return finalReplyContent;
       }
 
+      // Check Demo LLM Protection (Stage 19 Item 19.1)
+      const connection = this.prisma.whatsAppConnection
+        ? await this.prisma.whatsAppConnection.findFirst({
+            where: { agentId },
+          })
+        : null;
+      const isMockLlm = typeof this.llmService?.getMode === 'function' ? this.llmService.getMode() === 'mock' : false;
+      const isAiDemoBlocked = isMockLlm && connection?.providerType === 'BAILEYS';
+
+      if (isAiDemoBlocked) {
+        await this.prisma.message.create({
+          data: {
+            dialogId,
+            direction: 'OUTBOUND',
+            senderType: 'AGENT',
+            content: finalReplyContent,
+            tokensUsed: totalTokensUsed,
+            status: 'FAILED',
+            kind: 'normal',
+            knowledgeRefs: knowledgeRefs.length > 0 ? (knowledgeRefs as any) : undefined,
+          },
+        });
+
+        await this.prisma.dialog.update({
+          where: { id: dialogId },
+          data: {
+            lastMessageAt: new Date(),
+            lastError: 'ИИ в демо-режиме: ответ клиенту не отправлен',
+            lastErrorAt: new Date(),
+          },
+        });
+
+        this.logger.warn(`AI demo mode reply blocked for dialog ${dialogId}: mock LLM with BAILEYS provider`);
+
+        if (shouldPauseAfter) {
+          await this.applyFunctionPause(dialogId, agent);
+        }
+        return finalReplyContent;
+      }
+
       const assistantMessage = await this.prisma.message.create({
         data: {
           dialogId,
@@ -1325,9 +1432,11 @@ export class OrchestratorService implements OnModuleInit {
         randomMaxSeconds: splittingConfig?.randomMaxSeconds ?? 5,
       });
 
+      let part0MessageId: string | null = null;
       if (parts.length > 0) {
         try {
-          await this.whatsappService.sendMessage(agentId, dialog.clientPhone, parts[0].content);
+          const sendRes = await this.whatsappService.sendMessage(agentId, dialog.clientPhone, parts[0].content);
+          part0MessageId = (sendRes as any)?.messageId || null;
         } catch (err: any) {
           this.logger.error(`Failed to send initial AI reply part 0: ${err.message}`);
           try {
@@ -1347,7 +1456,10 @@ export class OrchestratorService implements OnModuleInit {
         if (parts.length > 0) {
           await this.prisma.message.update({
             where: { id: assistantMessage.id },
-            data: { status: 'SENT' },
+            data: {
+              status: 'SENT',
+              externalId: part0MessageId,
+            },
           });
         }
 
@@ -1766,10 +1878,13 @@ export class OrchestratorService implements OnModuleInit {
         });
 
         try {
-          await this.whatsappService.sendMessage(agent.id, dialog.clientPhone, content);
+          const sendRes = await this.whatsappService.sendMessage(agent.id, dialog.clientPhone, content);
           await this.prisma.message.update({
             where: { id: msg.id },
-            data: { status: 'SENT' },
+            data: {
+              status: 'SENT',
+              externalId: (sendRes as any)?.messageId || null,
+            },
           });
         } catch (err: any) {
           this.logger.error(`Failed to send follow-up message: ${err.message}`);

@@ -48,6 +48,10 @@ export const defaultAgent: AgentInput = {
     enabled: false,
     steps: [],
   },
+  replyFilter: {
+    skipExistingChats: true,
+    stopList: [],
+  },
 };
 
 type AgentFromApi = Omit<
@@ -63,6 +67,7 @@ type AgentFromApi = Omit<
   | 'scheduleConfig'
   | 'replyMode'
   | 'followUpConfig'
+  | 'replyFilter'
 > & {
   contextConfig?: Partial<Agent['contextConfig']> | null;
   splittingConfig?: Partial<AgentInput['splittingConfig']> | null;
@@ -75,6 +80,7 @@ type AgentFromApi = Omit<
   scheduleConfig?: Partial<AgentInput['scheduleConfig']> | null;
   replyMode?: AgentInput['replyMode'] | null;
   followUpConfig?: Partial<AgentInput['followUpConfig']> | null;
+  replyFilter?: Partial<AgentInput['replyFilter']> | null;
 };
 
 export function normalizeAgent(agent: AgentFromApi): AgentInput {
@@ -157,6 +163,14 @@ export function normalizeAgent(agent: AgentFromApi): AgentInput {
             text: typeof s.text === 'string' ? s.text : '',
           }))
         : defaultAgent.followUpConfig.steps,
+    },
+    replyFilter: {
+      skipExistingChats: agent.replyFilter?.skipExistingChats !== undefined
+        ? Boolean(agent.replyFilter.skipExistingChats)
+        : defaultAgent.replyFilter.skipExistingChats,
+      stopList: Array.isArray(agent.replyFilter?.stopList)
+        ? agent.replyFilter.stopList.map(String)
+        : defaultAgent.replyFilter.stopList,
     },
   };
 }

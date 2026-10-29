@@ -20,6 +20,7 @@ import { AgentKnowledgeSection } from './agent-knowledge-section';
 import { AgentScheduleSection } from './agent-schedule-section';
 import { AgentReplyModeSection } from './agent-reply-mode-section';
 import { AgentFollowupsSection } from './agent-followups-section';
+import { AgentReplyFilterSection } from './agent-reply-filter-section';
 import { WhatsAppPanel } from './whatsapp-panel';
 import { defaultAgent, normalizeAgent } from '@/lib/agent';
 import { api } from '@/lib/api';
@@ -75,7 +76,8 @@ type ErrorField =
   | 'offHoursMessage'
   | 'schedule'
   | 'followUps'
-  | 'model';
+  | 'model'
+  | 'replyFilter';
 type Errors = Partial<Record<ErrorField, string>> & {
   prompts?: Record<string, { name?: string; content?: string }>;
 };
@@ -407,6 +409,18 @@ export function AgentForm({ agentId }: { agentId?: string }) {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Не удалось сохранить агента';
       if (
+        msg.includes('стоп-лист') ||
+        msg.includes('stopList') ||
+        msg.includes('stop-list') ||
+        msg.includes('Неверный номер в стоп-листе')
+      ) {
+        setErrors(prev => ({ ...prev, replyFilter: msg }));
+        requestAnimationFrame(() => {
+          const field = document.getElementById('reply-filter-phone-input');
+          field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          field?.focus();
+        });
+      } else if (
         msg.includes('модел') ||
         msg.includes('Провайдер не настроен') ||
         msg.toLowerCase().includes('model')
@@ -564,6 +578,17 @@ export function AgentForm({ agentId }: { agentId?: string }) {
               isCopilot={agent.replyMode === 'copilot'}
               disabled={isOperator}
               error={errors.followUps}
+            />
+            <AgentReplyFilterSection
+              value={agent.replyFilter}
+              onChange={replyFilter => {
+                setAgent(current => ({ ...current, replyFilter }));
+                if (errors.replyFilter) {
+                  setErrors(prev => ({ ...prev, replyFilter: undefined }));
+                }
+              }}
+              disabled={isOperator}
+              error={errors.replyFilter}
             />
             <Card className="flex flex-col gap-[18px]">
               <h2 className={headingClass}>Модель</h2>

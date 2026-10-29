@@ -6,9 +6,10 @@ import { BaileysWhatsAppProvider } from './providers/baileys-whatsapp.provider';
 import { BaileysSessionManager } from './baileys/baileys-session-manager.service';
 import { InboundMessageBus } from './inbound-message.bus';
 import { AuthModule } from '../auth/auth.module';
+import { LlmModule } from '../llm/llm.module';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, LlmModule],
   controllers: [WhatsAppController],
   providers: [
     WhatsAppService,

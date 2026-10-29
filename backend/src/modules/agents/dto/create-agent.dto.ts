@@ -68,7 +68,7 @@ export class SplittingConfigDto {
 export class PauseConfigDto {
   @IsOptional()
   @IsBoolean()
-  userIntervention?: boolean = false;
+  userIntervention?: boolean = true;
 
   @IsOptional()
   @IsNumber()
@@ -120,6 +120,18 @@ export class LimitsConfigDto {
   @IsString()
   @MaxLength(500)
   limitMessage?: string = '';
+}
+
+export class ReplyFilterDto {
+  @IsOptional()
+  @IsBoolean()
+  skipExistingChats?: boolean = true;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @IsString({ each: true })
+  stopList?: string[] = [];
 }
 
 export class AgentPromptDto {
@@ -386,8 +398,13 @@ export class CreateAgentDto {
   limitsConfig?: LimitsConfigDto;
 
   @IsOptional()
+  @ValidateNested()
+  @Type(() => ReplyFilterDto)
+  replyFilter?: ReplyFilterDto;
+
+  @IsOptional()
   @IsString()
-  timezone?: string = 'Europe/Moscow';
+  timezone?: string = 'Asia/Almaty';
 
   @IsOptional()
   @IsInt()
@@ -475,6 +492,11 @@ export class UpdateAgentDto {
   @ValidateNested()
   @Type(() => LimitsConfigDto)
   limitsConfig?: LimitsConfigDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ReplyFilterDto)
+  replyFilter?: ReplyFilterDto;
 
   @IsOptional()
   @IsString()

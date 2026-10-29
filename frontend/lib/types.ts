@@ -1,5 +1,11 @@
 export type WhatsAppStatus = 'CONNECTED' | 'QR_READY' | 'DISCONNECTED' | 'BLOCKED';
-export type PauseReason = 'OPERATOR_INTERVENTION' | 'MANUAL_OPERATOR' | 'STOP_PHRASE' | 'FUNCTION' | null;
+export type PauseReason =
+  | 'OPERATOR_INTERVENTION'
+  | 'MANUAL_OPERATOR'
+  | 'STOP_PHRASE'
+  | 'FUNCTION'
+  | 'FILTERED'
+  | null;
 export type MessageStatus = 'PENDING' | 'SENT' | 'FAILED';
 export type TeamRole = 'OWNER' | 'ADMIN' | 'OPERATOR';
 
@@ -73,6 +79,11 @@ export interface FollowUpStep {
 export interface AgentFollowUpConfig {
   enabled: boolean;
   steps: FollowUpStep[];
+}
+
+export interface ReplyFilter {
+  skipExistingChats: boolean;
+  stopList: string[];
 }
 
 export type MessageKind =
@@ -178,6 +189,7 @@ export interface AgentInput {
   scheduleConfig: AgentScheduleConfig;
   replyMode: AgentReplyMode;
   followUpConfig: AgentFollowUpConfig;
+  replyFilter: ReplyFilter;
 }
 
 export interface FunctionParameter {
@@ -243,6 +255,7 @@ export interface WhatsAppConnection {
   qrCodeBase64?: string | null;
   connectedAt?: string | null;
   lastError?: string | null;
+  aiDemoBlocked?: boolean;
 }
 
 export interface Message {

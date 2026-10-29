@@ -5,6 +5,17 @@ jest.mock('@whiskeysockets/baileys', () => {
     __esModule: true,
     default: jest.fn(),
     makeWASocket: jest.fn(),
+    makeCacheableSignalKeyStore: jest.fn((keys) => keys),
+    proto: {
+      Message: {
+        AppStateSyncKeyData: {
+          fromObject: jest.fn((v) => v),
+        },
+      },
+    },
+    WAMessageStubType: {
+      CIPHERTEXT: 2,
+    },
     DisconnectReason: {
       loggedOut: 401,
       restartRequired: 515,
@@ -217,6 +228,10 @@ describe('Stage 17 - Real WhatsApp (Baileys Session, Message Extraction & Lifecy
           findMany: jest.fn().mockResolvedValue([]),
           upsert: jest.fn().mockResolvedValue({}),
           deleteMany: jest.fn().mockResolvedValue({}),
+        },
+        whatsAppKnownChat: {
+          deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+          createMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
         message: {
           findFirst: jest.fn(),

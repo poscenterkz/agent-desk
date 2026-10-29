@@ -9,6 +9,7 @@ import {
 } from './dto/create-agent.dto';
 import { localDayStart } from '../../common/utils/day-start';
 import { resolveModel } from '../llm/models';
+import { normalizePhone } from '../../common/utils/phone';
 
 @Injectable()
 export class AgentsService {
@@ -58,7 +59,7 @@ export class AgentsService {
           randomMaxSeconds: 5,
         }) as any,
         pauseConfig: (dto.pauseConfig ?? {
-          userIntervention: false,
+          userIntervention: true,
           autoResumeHours: 0,
           ignoreFirstMessage: false,
           exemptionPhrases: [],
@@ -66,6 +67,10 @@ export class AgentsService {
         keywordConfig: (dto.keywordConfig ?? {
           stopPhrases: [],
           resumePhrases: [],
+        }) as any,
+        replyFilter: (dto.replyFilter ? this.processReplyFilter(dto.replyFilter) : {
+          skipExistingChats: true,
+          stopList: [],
         }) as any,
         limitsConfig: (dto.limitsConfig ?? {
           dailyTokens: 0,
@@ -89,7 +94,7 @@ export class AgentsService {
           enabled: false,
           steps: [],
         }) as any,
-        timezone: dto.timezone ?? 'Europe/Moscow',
+        timezone: dto.timezone ?? 'Asia/Almaty',
         toolCallsLimit: dto.toolCallsLimit ?? 10,
       },
     });
@@ -180,6 +185,7 @@ export class AgentsService {
         splittingConfig: dto.splittingConfig ? (dto.splittingConfig as any) : undefined,
         pauseConfig: dto.pauseConfig ? (dto.pauseConfig as any) : undefined,
         keywordConfig: dto.keywordConfig ? (dto.keywordConfig as any) : undefined,
+        replyFilter: dto.replyFilter !== undefined ? (this.processReplyFilter(dto.replyFilter) as any) : undefined,
         limitsConfig: dto.limitsConfig ? (dto.limitsConfig as any) : undefined,
         prompts: dto.prompts !== undefined ? (dto.prompts as any) : undefined,
         knowledgeConfig: dto.knowledgeConfig !== undefined ? (dto.knowledgeConfig as any) : undefined,
@@ -250,6 +256,30 @@ export class AgentsService {
       dailyTokens,
       clientDailyTokens,
       clientsAtLimit,
+    };
+  }
+
+  private processReplyFilter(replyFilter?: any) {
+    if (!replyFilter) {
+      return {
+        skipExistingChats: true,
+        stopList: [],
+      };
+    }
+    const skipExistingChats = replyFilter.skipExistingChats ?? true;
+    const rawList = Array.isArray(replyFilter.stopList) ? replyFilter.stopList : [];
+    const normalizedSet = new Set<string>();
+    for (const item of rawList) {
+      const trimmed = typeof item === 'string' ? item.trim() : '';
+      const normalized = normalizePhone(trimmed);
+      if (!normalized) {
+        throw new BadRequestException(`Неверный номер в стоп-листе: ${item}`);
+      }
+      normalizedSet.add(normalized);
+    }
+    return {
+      skipExistingChats,
+      stopList: Array.from(normalizedSet),
     };
   }
 }
