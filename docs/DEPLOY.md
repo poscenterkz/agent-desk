@@ -10,7 +10,17 @@
 - **ОС:** Ubuntu 22.04 LTS или 24.04 LTS (x86_64).
 - **Ресурсы:** Минимум 2 vCPU, 4 ГБ RAM, 20 ГБ NVMe/SSD.
 - **Сеть:** Публичный IPv4-адрес с открытыми портами **80** (HTTP) и **443** (HTTPS).
-- **Доменное имя:** Зарегистрированный домен или поддомен (например, `agentdesk.example.com`). В панели DNS вашего регистратора создайте **A-запись**, указывающую на IP-адрес вашего сервера.
+- **Доменное имя:** Зарегистрированный домен или поддомен (например, `app.example.ru`). В панели DNS вашего регистратора создайте **A-запись**, указывающую на IP-адрес вашего сервера. Основной домен может по-прежнему вести на обычный хостинг с сайтом.
+- **Страна сервера:** OpenAI и Anthropic не принимают запросы с российских IP. На VPS в России для живого ИИ нужен OpenRouter или прокси-шлюз (переменные `*_BASE_URL` в `.env`); иначе берите VPS за рубежом.
+
+### Swap (если на сервере меньше 4 ГБ памяти)
+Сборка фронтенда и бэкенда требует много памяти. На сервере с 2 ГБ сначала добавьте swap:
+
+```bash
+sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
 
 ### Установка Docker и Docker Compose на чистый Ubuntu:
 Выполните на сервере от имени `root` или пользователя с `sudo`:
@@ -44,10 +54,22 @@ docker compose version
 
 ## 2. Клонирование репозитория и настройка переменных окружения
 
+Репозиторий приватный, поэтому серверу нужен доступ на чтение через deploy key:
+
+```bash
+# Создайте ключ на сервере и выведите публичную часть
+ssh-keygen -t ed25519 -f ~/.ssh/agentdesk_deploy -N ""
+cat ~/.ssh/agentdesk_deploy.pub
+```
+
+Добавьте выведенную строку в GitHub: репозиторий → **Settings → Deploy keys → Add deploy key** (без права записи). Затем:
+
 ```bash
 # Клонируйте репозиторий в рабочую директорию
-git clone https://github.com/your-org/nextbot.git /opt/agentdesk
+GIT_SSH_COMMAND="ssh -i ~/.ssh/agentdesk_deploy" \
+  git clone -b mvp-baseline git@github.com:nurasss/agent-desk.git /opt/agentdesk
 cd /opt/agentdesk
+git config core.sshCommand "ssh -i ~/.ssh/agentdesk_deploy"
 
 # Скопируйте шаблон переменных окружения
 cp .env.example .env
@@ -71,15 +93,12 @@ echo "REDIS_PASSWORD=$(openssl rand -hex 16)"
 3. **`REDIS_PASSWORD`**: Сгенерированный пароль для Redis.
 4. **`JWT_SECRET`**: Сгенерированная 64-символьная строка (не менее 32 символов).
 5. **`APP_ENCRYPTION_KEY_HEX`**: Сгенерированная строка ровно из 64 hex-символов.
-6. **`DATABASE_URL`**: Строка подключения к внутренней БД:
-   ```env
-   DATABASE_URL=postgresql://nextbot_admin:<ВАШ_POSTGRES_PASSWORD>@postgres:5432/nextbot_mvp?schema=public
-   ```
-7. **`FRONTEND_URL`**: `https://${DOMAIN}` (например, `https://agentdesk.example.com`).
-8. **`LLM_PROVIDER`**: Установите `live`.
+6. **`DATABASE_URL`**: в Docker не используется — compose собирает строку подключения сам из `POSTGRES_USER`, `POSTGRES_PASSWORD` и `POSTGRES_DB`. Оставьте как есть.
+7. **`FRONTEND_URL`**: впишите адрес полностью, например `https://app.example.ru` (подстановка `${DOMAIN}` в `.env` не работает).
+8. **`LLM_PROVIDER`**: `live`. Без единого ключа ИИ бэкенд в режиме `live` не стартует — для первого запуска без ключей поставьте `mock`.
 9. **Ключи ИИ-провайдеров**: Заполните хотя бы один рабочий ключ:
    - `OPENAI_API_KEY=sk-...` (для моделей OpenAI GPT-4o, GPT-4o-mini)
-   - `ANTHROPIC_API_KEY=sk-ant-...` (для моделей Claude 3.5 Sonnet / Haiku)
+   - `ANTHROPIC_API_KEY=sk-ant-...` (для моделей Claude Haiku / Sonnet / Opus)
    - `OPENROUTER_API_KEY=sk-or-...` (для единого доступа к каталогу моделей)
 10. **`WHATSAPP_PROVIDER`**: Установите `baileys`.
 
@@ -127,8 +146,8 @@ content-type: application/json; charset=utf-8
    - Задайте имя (например, *«Квалификатор лидов»*).
    - Выберите LLM-модель (по умолчанию рекомендована `openai/gpt-4o-mini`).
    - Укажите системный промпт и приветственное сообщение.
-4. В карточке созданного агента перейдите на вкладку **WhatsApp**:
-   - Нажмите кнопку **«Подключить по QR-коду»**.
+4. В карточке созданного агента найдите блок **WhatsApp**:
+   - Нажмите **«Подключить»**.
    - На экране отобразится QR-код (обновляется каждые ~20 секунд).
    - На мобильном телефоне откройте WhatsApp → **Связанные устройства** → **Привязка устройства** → отсканируйте QR-код.
    - Статус подключения сменится на **«Подключено» (`CONNECTED`)** с отображением номера телефона.
@@ -143,7 +162,7 @@ content-type: application/json; charset=utf-8
 cd /opt/agentdesk
 
 # Загрузка свежего кода
-git pull origin mvp-baseline
+git pull
 
 # Пересборка и бесшовный перезапуск
 docker compose -f docker-compose.prod.yml up -d --build
@@ -208,7 +227,17 @@ docker compose -f docker-compose.prod.yml logs -f backup
    - Бэкенд еще запускается или выполняет миграции БД. Подождите 10-15 секунд.
    - Проверьте логи: `docker compose -f docker-compose.prod.yml logs backend`. Если в `.env` указаны дефолтные пароли, бэкенд завершит работу с предупреждением защиты.
 
-3. **WhatsApp отключился (`DISCONNECTED`) со статусом 401 / 403:**
+3. **Docker не скачивает образы (`403` / `toomanyrequests` от Docker Hub):**
+   - Из некоторых стран Docker Hub ограничен. Добавьте зеркало в `/etc/docker/daemon.json`:
+     ```json
+     { "registry-mirrors": ["https://mirror.gcr.io"] }
+     ```
+   - Перезапустите Docker: `sudo systemctl restart docker`.
+
+4. **ИИ не отвечает, в карточке диалога «Неверный API-ключ» или «отклонил запрос» с `unsupported_country`:**
+   - Провайдер блокирует страну сервера. Используйте OpenRouter или укажите шлюз в `OPENAI_BASE_URL` / `ANTHROPIC_BASE_URL`, затем `docker compose -f docker-compose.prod.yml up -d`.
+
+5. **WhatsApp отключился (`DISCONNECTED`) со статусом 401 / 403:**
    - Сессия была завершена на мобильном телефоне («Выйти со всех устройств») либо сокет закрыт.
    - В интерфейсе нажмите «Подключить» и заново отсканируйте QR-код.
 
