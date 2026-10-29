@@ -1,11 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { Button } from '@/components/ui';
+import Link from 'next/link';
+import { Badge, Button } from '@/components/ui';
 import { pluralize } from '@/lib/format';
 import type { Message } from '@/lib/types';
 
 const authors = { CLIENT: 'Клиент', AGENT: 'ИИ', OPERATOR: 'Оператор' };
+const KIND_LABELS: Record<string, string> = {
+  limit: 'Лимит',
+  offhours: 'Нерабочее время',
+  followup: 'Дожим',
+  campaign: 'Рассылка',
+};
 
 export function MessageBubble({ message, onRetry }: {
   message: Message;
@@ -41,7 +48,14 @@ export function MessageBubble({ message, onRetry }: {
     <div className={`flex max-w-[85%] flex-col gap-1 sm:max-w-[70%] ${
       client ? 'self-start' : 'self-end items-end'
     }`}>
-      <span className="text-xs font-bold text-secondary">{authors[message.senderType]} · {time}</span>
+      <span className="flex items-center gap-1.5 text-xs font-bold text-secondary">
+        <span>{authors[message.senderType]} · {time}</span>
+        {message.kind && KIND_LABELS[message.kind] && (
+          <Badge tone="neutral" className="px-1.5 py-0 text-[10px]">
+            {KIND_LABELS[message.kind]}
+          </Badge>
+        )}
+      </span>
       <div className={`max-w-full whitespace-pre-line break-words rounded-card px-3.5 py-2.5 text-sm ${
         color
       } ${pending ? 'opacity-60' : ''}`}>
@@ -54,6 +68,30 @@ export function MessageBubble({ message, onRetry }: {
             {message.tokensUsed}{' '}
             {pluralize(message.tokensUsed, ['токен', 'токена', 'токенов'])}
           </span>
+        )}
+      {message.senderType === 'AGENT' &&
+        message.knowledgeRefs &&
+        message.knowledgeRefs.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-secondary mt-0.5">
+            <span>Источники:</span>
+            {Array.from(
+              new Map(
+                message.knowledgeRefs.map(ref => [ref.sourceId, ref]),
+              ).values(),
+            ).map(ref => (
+              <Link
+                key={ref.sourceId}
+                href={`/dashboard/knowledge/${encodeURIComponent(ref.sourceId)}`}
+                className={
+                  'rounded-md border border-border bg-background px-2 py-0.5 ' +
+                  'text-[11px] font-medium text-ink transition-colors ' +
+                  'hover:bg-accent-soft hover:text-accent'
+                }
+              >
+                {ref.sourceName}
+              </Link>
+            ))}
+          </div>
         )}
       {pending && <span role="status" className="text-xs text-secondary">Отправка…</span>}
       {failed && (

@@ -90,6 +90,17 @@ export class FunctionsService {
       throw new ConflictException(`Функция с именем "${dto.name}" уже существует для этого агента`);
     }
 
+    const afterAction = dto.afterAction ?? 'continue';
+    let targetPromptId: string | null = null;
+    if (afterAction === 'switch_prompt') {
+      const target = dto.targetPromptId;
+      const agentPrompts = (agent.prompts as any[]) || [];
+      if (!target || (target !== 'main' && !agentPrompts.some((p: any) => p.id === target))) {
+        throw new BadRequestException('Промпт не найден');
+      }
+      targetPromptId = target;
+    }
+
     return this.prisma.agentFunction.create({
       data: {
         agentId,
@@ -99,7 +110,8 @@ export class FunctionsService {
         parameters: (dto.parameters ?? []) as any,
         responseMode: dto.responseMode ?? 'ai',
         templateText: dto.templateText ?? null,
-        afterAction: dto.afterAction ?? 'continue',
+        afterAction,
+        targetPromptId,
         saveToVariables: dto.saveToVariables ?? true,
         webhook: dto.webhook ? (dto.webhook as any) : undefined,
       },
@@ -147,6 +159,19 @@ export class FunctionsService {
       }
     }
 
+    const targetAfterAction = dto.afterAction !== undefined ? dto.afterAction : existing.afterAction;
+    let targetPromptId: string | null = existing.targetPromptId;
+    if (targetAfterAction === 'switch_prompt') {
+      const target = dto.targetPromptId !== undefined ? dto.targetPromptId : existing.targetPromptId;
+      const agentPrompts = (agent.prompts as any[]) || [];
+      if (!target || (target !== 'main' && !agentPrompts.some((p: any) => p.id === target))) {
+        throw new BadRequestException('Промпт не найден');
+      }
+      targetPromptId = target;
+    } else if (dto.afterAction !== undefined) {
+      targetPromptId = null;
+    }
+
     return this.prisma.agentFunction.update({
       where: { id },
       data: {
@@ -157,6 +182,7 @@ export class FunctionsService {
         ...(dto.responseMode !== undefined ? { responseMode: dto.responseMode } : {}),
         ...(dto.templateText !== undefined ? { templateText: dto.templateText } : {}),
         ...(dto.afterAction !== undefined ? { afterAction: dto.afterAction } : {}),
+        ...(dto.afterAction !== undefined || dto.targetPromptId !== undefined ? { targetPromptId } : {}),
         ...(dto.saveToVariables !== undefined ? { saveToVariables: dto.saveToVariables } : {}),
         ...(dto.webhook !== undefined ? { webhook: dto.webhook ? (dto.webhook as any) : null } : {}),
       },

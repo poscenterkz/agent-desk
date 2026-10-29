@@ -5,20 +5,39 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   BarChart3,
+  BookOpen,
   Bot,
   FlaskConical,
+  Megaphone,
+  Menu,
   MessageCircle,
-  UserRound,
+  Users,
   X,
 } from 'lucide-react';
 import { api, clearSession } from '@/lib/api';
 import type { User } from '@/lib/types';
 
-const navItems = [
-  { label: 'Агенты', href: '/dashboard/agents', Icon: Bot },
+const desktopNavItems = [
   { label: 'Диалоги', href: '/dashboard/dialogs', Icon: MessageCircle },
+  { label: 'Агенты', href: '/dashboard/agents', Icon: Bot },
+  { label: 'Знания', href: '/dashboard/knowledge', Icon: BookOpen },
+  { label: 'Рассылки', href: '/dashboard/campaigns', Icon: Megaphone },
   { label: 'Аналитика', href: '/dashboard/analytics', Icon: BarChart3 },
   { label: 'Симулятор', href: '/dashboard/simulator', Icon: FlaskConical },
+  { label: 'Команда', href: '/dashboard/team', Icon: Users },
+];
+
+const mobileTabItems = [
+  { label: 'Диалоги', href: '/dashboard/dialogs', Icon: MessageCircle },
+  { label: 'Агенты', href: '/dashboard/agents', Icon: Bot },
+  { label: 'Знания', href: '/dashboard/knowledge', Icon: BookOpen },
+  { label: 'Аналитика', href: '/dashboard/analytics', Icon: BarChart3 },
+];
+
+const sheetNavItems = [
+  { label: 'Рассылки', href: '/dashboard/campaigns', Icon: Megaphone },
+  { label: 'Симулятор', href: '/dashboard/simulator', Icon: FlaskConical },
+  { label: 'Команда', href: '/dashboard/team', Icon: Users },
 ];
 
 const roles: Record<string, string> = {
@@ -40,8 +59,8 @@ export function Sidebar({
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const [profileOpen, setProfileOpen] = useState(false);
-  const profileButtonRef = useRef<HTMLButtonElement>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -51,31 +70,34 @@ export function Sidebar({
     isChatOpenOnMobile ??
     (pathname === '/dashboard/dialogs' && Boolean(searchParams?.get('id')));
 
+  const isMoreActive =
+    pathname.startsWith('/dashboard/campaigns') ||
+    pathname.startsWith('/dashboard/simulator') ||
+    pathname.startsWith('/dashboard/team');
+
   async function logout() {
     try {
       await api.logout();
     } catch {
-      // Continue with local sign-out if the API is unavailable.
+      // Continue with local sign-out if API call fails
     }
     clearSession();
     router.replace('/login');
   }
 
-  function closeProfile() {
-    setProfileOpen(false);
+  function closeSheet() {
+    setSheetOpen(false);
     requestAnimationFrame(() => {
-      profileButtonRef.current?.focus();
+      moreButtonRef.current?.focus();
     });
   }
 
-  // Close profile sheet on route change
   useEffect(() => {
-    setProfileOpen(false);
+    setSheetOpen(false);
   }, [pathname]);
 
-  // Focus trap, Escape key, and body scroll lock for mobile profile sheet
   useEffect(() => {
-    if (!profileOpen) return;
+    if (!sheetOpen) return;
 
     requestAnimationFrame(() => {
       closeButtonRef.current?.focus();
@@ -87,7 +109,7 @@ export function Sidebar({
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault();
-        closeProfile();
+        closeSheet();
         return;
       }
       if (event.key === 'Tab') {
@@ -130,7 +152,7 @@ export function Sidebar({
       document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [profileOpen]);
+  }, [sheetOpen]);
 
   return (
     <>
@@ -153,7 +175,9 @@ export function Sidebar({
             AD
           </span>
           <div className="flex min-w-0 flex-col">
-            <span className="text-[15px] font-extrabold">Agent Desk</span>
+            <span className="text-[15px] font-extrabold text-ink">
+              Agent Desk
+            </span>
             <span className="truncate text-xs text-secondary">
               {org?.name || (error ? 'Профиль недоступен' : 'Загрузка…')}
             </span>
@@ -161,7 +185,7 @@ export function Sidebar({
         </div>
 
         <nav aria-label="Разделы" className="flex flex-col gap-0.5">
-          {navItems.map(({ label, href, Icon }) => {
+          {desktopNavItems.map(({ label, href, Icon }) => {
             const active =
               pathname === href || pathname.startsWith(`${href}/`);
             const base =
@@ -188,7 +212,7 @@ export function Sidebar({
         </nav>
 
         <div className="mt-auto flex flex-col items-start gap-2 border-t border-border px-2 pt-3">
-          <span className="break-all text-[13px] font-semibold">
+          <span className="break-all text-[13px] font-semibold text-ink">
             {user?.email}
           </span>
           <span className="text-xs text-secondary">
@@ -216,7 +240,7 @@ export function Sidebar({
           style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
         >
           <nav aria-label="Разделы" className="grid grid-cols-5">
-            {navItems.map(({ label, href, Icon }) => {
+            {mobileTabItems.map(({ label, href, Icon }) => {
               const active =
                 pathname === href || pathname.startsWith(`${href}/`);
               return (
@@ -226,14 +250,19 @@ export function Sidebar({
                   aria-current={active ? 'page' : undefined}
                   className={
                     'flex min-h-[56px] h-14 flex-col items-center justify-center ' +
-                    'py-1 transition-colors ' +
+                    'py-1 px-0.5 transition-colors ' +
                     (active
                       ? 'text-accent'
                       : 'text-secondary hover:text-ink')
                   }
                 >
-                  <Icon size={22} aria-hidden="true" />
-                  <span className="mt-1 text-[11px] font-semibold leading-none">
+                  <Icon size={20} aria-hidden="true" />
+                  <span
+                    className={
+                      'mt-1 text-[11px] font-semibold ' +
+                      'leading-none truncate max-w-full'
+                    }
+                  >
                     {label}
                   </span>
                 </Link>
@@ -241,43 +270,49 @@ export function Sidebar({
             })}
 
             <button
-              ref={profileButtonRef}
+              ref={moreButtonRef}
               type="button"
-              aria-label="Профиль"
-              aria-expanded={profileOpen}
-              aria-controls="mobile-profile-sheet"
-              onClick={() => setProfileOpen(true)}
+              aria-label="Ещё"
+              aria-current={isMoreActive ? 'page' : undefined}
+              aria-expanded={sheetOpen}
+              aria-controls="mobile-more-sheet"
+              onClick={() => setSheetOpen(true)}
               className={
                 'flex min-h-[56px] h-14 flex-col items-center justify-center ' +
-                'py-1 transition-colors ' +
-                (profileOpen
+                'py-1 px-0.5 transition-colors ' +
+                (sheetOpen || isMoreActive
                   ? 'text-accent'
                   : 'text-secondary hover:text-ink')
               }
             >
-              <UserRound size={22} aria-hidden="true" />
-              <span className="mt-1 text-[11px] font-semibold leading-none">
-                Профиль
+              <Menu size={20} aria-hidden="true" />
+              <span
+                className={
+                  'mt-1 text-[11px] font-semibold ' +
+                  'leading-none truncate max-w-full'
+                }
+              >
+                Ещё
               </span>
             </button>
           </nav>
         </div>
       )}
 
-      {/* Mobile Profile Bottom Sheet */}
-      {profileOpen && (
+      {/* Mobile «Ещё» Bottom Sheet */}
+      {sheetOpen && (
         <div
           className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/50 md:hidden"
           onClick={event => {
-            if (event.target === event.currentTarget) closeProfile();
+            if (event.target === event.currentTarget) closeSheet();
           }}
         >
           <div
             ref={sheetRef}
             role="dialog"
             aria-modal="true"
-            aria-labelledby="mobile-profile-title"
-            id="mobile-profile-sheet"
+            aria-labelledby="mobile-more-title"
+            id="mobile-more-sheet"
             className={
               'w-full max-h-[85vh] overflow-y-auto rounded-t-card ' +
               'border-t border-border bg-surface p-5 shadow-2xl'
@@ -301,8 +336,8 @@ export function Sidebar({
                 </span>
                 <div className="flex min-w-0 flex-col">
                   <span
-                    id="mobile-profile-title"
-                    className="text-[15px] font-extrabold"
+                    id="mobile-more-title"
+                    className="text-[15px] font-extrabold text-ink"
                   >
                     Agent Desk
                   </span>
@@ -316,7 +351,7 @@ export function Sidebar({
                 ref={closeButtonRef}
                 type="button"
                 aria-label="Закрыть"
-                onClick={closeProfile}
+                onClick={closeSheet}
                 className={
                   'flex h-9 w-9 items-center justify-center ' +
                   'rounded-control border border-field text-secondary ' +
@@ -327,40 +362,65 @@ export function Sidebar({
               </button>
             </div>
 
-            {/* Content: Email, Role, Error, and Logout Button */}
-            <div className="mt-4 flex flex-col gap-3">
-              <div className="flex flex-col gap-1">
-                <span className="break-all text-[14px] font-bold text-ink">
-                  {user?.email || 'Профиль недоступен'}
-                </span>
-                {org && (
-                  <span className="text-xs text-secondary">
-                    Роль: {roles[org.role] || org.role}
-                  </span>
-                )}
-              </div>
-
-              {error && (
-                <span role="alert" className="text-xs text-error-ink">
-                  {error}
+            {/* Profile info */}
+            <div className="mt-3 flex flex-col gap-0.5 border-b border-border pb-3">
+              <span className="break-all text-[14px] font-bold text-ink">
+                {user?.email || 'Профиль недоступен'}
+              </span>
+              {org && (
+                <span className="text-xs text-secondary">
+                  Роль: {roles[org.role] || org.role}
                 </span>
               )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  closeProfile();
-                  void logout();
-                }}
-                className={
-                  'mt-2 flex min-h-11 w-full items-center justify-center ' +
-                  'rounded-control border border-border text-[13px] ' +
-                  'font-semibold text-accent hover:bg-accent-soft'
-                }
-              >
-                Выйти
-              </button>
             </div>
+
+            {/* Hidden navigation sections: Рассылки, Симулятор, Команда */}
+            <div className="mt-3 flex flex-col gap-1">
+              <span className="text-xs font-bold text-secondary uppercase tracking-wider px-1">
+                Разделы
+              </span>
+              {sheetNavItems.map(({ label, href, Icon }) => {
+                const active =
+                  pathname === href || pathname.startsWith(`${href}/`);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    onClick={closeSheet}
+                    className={
+                      'flex min-h-11 items-center gap-3 rounded-control px-3 text-sm font-semibold ' +
+                      (active
+                        ? 'bg-accent-soft text-accent'
+                        : 'text-ink hover:bg-background')
+                    }
+                  >
+                    <Icon size={18} aria-hidden="true" />
+                    {label}
+                  </Link>
+                );
+              })}
+            </div>
+
+            {error && (
+              <span role="alert" className="mt-2 text-xs text-error-ink">
+                {error}
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                closeSheet();
+                void logout();
+              }}
+              className={
+                'mt-4 flex min-h-11 w-full items-center justify-center ' +
+                'rounded-control border border-border text-[13px] ' +
+                'font-semibold text-accent hover:bg-accent-soft'
+              }
+            >
+              Выйти
+            </button>
           </div>
         </div>
       )}

@@ -12,10 +12,12 @@ import { FunctionsService } from './functions.service';
 import { CreateFunctionDto, UpdateFunctionDto } from './dto/function.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { TenancyGuard } from '../../common/guards/tenancy.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
 @Controller('api/agents/:agentId/functions')
-@UseGuards(JwtAuthGuard, TenancyGuard)
+@UseGuards(JwtAuthGuard, TenancyGuard, RolesGuard)
 export class FunctionsController {
   constructor(private readonly functionsService: FunctionsService) {}
 
@@ -28,6 +30,7 @@ export class FunctionsController {
   }
 
   @Post()
+  @Roles('OWNER', 'ADMIN')
   async create(
     @Param('agentId') agentId: string,
     @CurrentUser('organizationId') orgId: string,
@@ -37,6 +40,7 @@ export class FunctionsController {
   }
 
   @Patch(':id')
+  @Roles('OWNER', 'ADMIN')
   async update(
     @Param('agentId') agentId: string,
     @Param('id') id: string,
@@ -47,6 +51,7 @@ export class FunctionsController {
   }
 
   @Delete(':id')
+  @Roles('OWNER', 'ADMIN')
   async remove(
     @Param('agentId') agentId: string,
     @Param('id') id: string,

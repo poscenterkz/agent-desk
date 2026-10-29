@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { Plus, Trash2, X } from 'lucide-react';
 import {
   Button,
@@ -14,6 +15,7 @@ import { ApiError, api } from '@/lib/api';
 import type {
   AgentFunction,
   AgentFunctionInput,
+  AgentPrompt,
   FunctionAfterAction,
   FunctionParameter,
   FunctionResponseMode,
@@ -25,9 +27,11 @@ const PARAM_NAME_REGEX = /^[a-z][a-z0-9_]{0,63}$/;
 export interface FunctionDrawerProps {
   open: boolean;
   agentId: string;
+  prompts?: AgentPrompt[];
   initial: AgentFunction | AgentFunctionInput | null;
   onClose: () => void;
   onSaved: () => void;
+  readOnly?: boolean;
 }
 
 interface FormErrors {
@@ -36,9 +40,18 @@ interface FormErrors {
   parameters?: string;
   templateText?: string;
   webhookUrl?: string;
+  targetPromptId?: string;
 }
 
-export function FunctionDrawer({ open, agentId, initial, onClose, onSaved }: FunctionDrawerProps) {
+export function FunctionDrawer({
+  open,
+  agentId,
+  prompts = [],
+  initial,
+  onClose,
+  onSaved,
+  readOnly = false,
+}: FunctionDrawerProps) {
   const isEdit = Boolean(initial && 'id' in initial);
   const functionId = initial && 'id' in initial ? (initial as AgentFunction).id : null;
 
@@ -49,6 +62,7 @@ export function FunctionDrawer({ open, agentId, initial, onClose, onSaved }: Fun
   const [responseMode, setResponseMode] = useState<FunctionResponseMode>('ai');
   const [templateText, setTemplateText] = useState('');
   const [afterAction, setAfterAction] = useState<FunctionAfterAction>('continue');
+  const [targetPromptId, setTargetPromptId] = useState<string>('main');
   const [saveToVariables, setSaveToVariables] = useState(true);
   const [webhookEnabled, setWebhookEnabled] = useState(false);
   const [webhookUrl, setWebhookUrl] = useState('');
@@ -79,6 +93,7 @@ export function FunctionDrawer({ open, agentId, initial, onClose, onSaved }: Fun
       setResponseMode(initial.responseMode || 'ai');
       setTemplateText(initial.templateText || '');
       setAfterAction(initial.afterAction || 'continue');
+      setTargetPromptId(initial.targetPromptId || 'main');
       setSaveToVariables(initial.saveToVariables !== false);
       setWebhookEnabled(Boolean(initial.webhook?.url));
       setWebhookUrl(initial.webhook?.url || '');
@@ -92,6 +107,7 @@ export function FunctionDrawer({ open, agentId, initial, onClose, onSaved }: Fun
       setResponseMode('ai');
       setTemplateText('');
       setAfterAction('continue');
+      setTargetPromptId('main');
       setSaveToVariables(true);
       setWebhookEnabled(false);
       setWebhookUrl('');
@@ -209,6 +225,10 @@ export function FunctionDrawer({ open, agentId, initial, onClose, onSaved }: Fun
       }
     }
 
+    if (afterAction === 'switch_prompt' && !targetPromptId) {
+      nextErrors.targetPromptId = 'Выберите целевой промпт';
+    }
+
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   }
@@ -282,6 +302,8 @@ export function FunctionDrawer({ open, agentId, initial, onClose, onSaved }: Fun
       responseMode,
       templateText: responseMode === 'template' ? templateText : null,
       afterAction,
+      targetPromptId:
+        afterAction === 'switch_prompt' ? targetPromptId : null,
       saveToVariables,
       webhook: webhookPayload,
     };
@@ -401,6 +423,7 @@ export function FunctionDrawer({ open, agentId, initial, onClose, onSaved }: Fun
             </div>
           )}
 
+          <fieldset disabled={readOnly} className="contents min-w-0">
           <div className="flex flex-col gap-4">
             <label className={labelClass}>
               Имя функции
@@ -614,13 +637,57 @@ export function FunctionDrawer({ open, agentId, initial, onClose, onSaved }: Fun
               После вызова
               <Select
                 value={afterAction}
-                onChange={e => setAfterAction(e.target.value as FunctionAfterAction)}
+                onChange={e =>
+                  setAfterAction(e.target.value as FunctionAfterAction)
+                }
                 disabled={saving}
               >
-                <option value="continue">Продолжить — ИИ продолжает диалог</option>
-                <option value="pause">Пауза — передать диалог оператору</option>
+                <option value="continue">
+                  Продолжить — ИИ продолжает диалог
+                </option>
+                <option value="pause">
+                  Пауза — передать диалог оператору
+                </option>
+                <option value="switch_prompt">
+                  Сменить промпт (переключить ИИ)
+                </option>
               </Select>
             </label>
+
+            {afterAction === 'switch_prompt' && (
+              <label className={labelClass}>
+                На какой промпт
+                <Select
+                  value={targetPromptId}
+                  onChange={e => setTargetPromptId(e.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(errors.targetPromptId)}
+                >
+                  <option value="main">Основной</option>
+                  {prompts.map(p => (
+                    <option key={p.id} value={p.id}>
+                      {p.name || 'Без названия'}
+                    </option>
+                  ))}
+                </Select>
+                {errors.targetPromptId && (
+                  <span role="alert" className="text-xs text-error-ink">
+                    {errors.targetPromptId}
+                  </span>
+                )}
+                {prompts.length === 0 && (
+                  <span className={hintClass}>
+                    {'У агента нет дополнительных промптов. '}
+                    <Link
+                      href={`/dashboard/agents/${encodeURIComponent(agentId)}`}
+                      className="text-accent underline"
+                    >
+                      Добавить промпт в настройках агента
+                    </Link>
+                  </span>
+                )}
+              </label>
+            )}
 
             <div className={switchRow}>
               <div>
@@ -717,10 +784,11 @@ export function FunctionDrawer({ open, agentId, initial, onClose, onSaved }: Fun
               )}
             </div>
           </div>
+          </fieldset>
 
           <footer className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
             <div>
-              {isEdit && (
+              {isEdit && !readOnly && (
                 <Button
                   type="button"
                   variant="danger"
@@ -733,11 +801,13 @@ export function FunctionDrawer({ open, agentId, initial, onClose, onSaved }: Fun
             </div>
             <div className="flex gap-2">
               <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
-                Отмена
+                {readOnly ? 'Закрыть' : 'Отмена'}
               </Button>
-              <Button type="submit" disabled={saving}>
-                {saving ? 'Сохранение…' : 'Сохранить'}
-              </Button>
+              {!readOnly && (
+                <Button type="submit" disabled={saving}>
+                  {saving ? 'Сохранение…' : 'Сохранить'}
+                </Button>
+              )}
             </div>
           </footer>
         </form>

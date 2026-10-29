@@ -1,9 +1,27 @@
-import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
 import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { DialogsService } from './dialogs.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { TenancyGuard } from '../../common/guards/tenancy.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  ListDialogsQueryDto,
+  DialogCountsQueryDto,
+  BulkActionDto,
+  AssignDialogDto,
+} from './dto/dialog-query.dto';
 
 class SendOperatorMessageDto {
   @IsString()
@@ -13,6 +31,10 @@ class SendOperatorMessageDto {
   @IsBoolean()
   @IsOptional()
   pauseAi?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  fromDraft?: boolean;
 }
 
 class SetPauseDto {
@@ -25,6 +47,11 @@ class SetBanDto {
   isBanned: boolean;
 }
 
+class SetPromptDto {
+  @IsOptional()
+  promptId?: string | null;
+}
+
 @Controller('api/dialogs')
 @UseGuards(JwtAuthGuard, TenancyGuard)
 export class DialogsController {
@@ -33,9 +60,35 @@ export class DialogsController {
   @Get()
   async listDialogs(
     @CurrentUser('organizationId') orgId: string,
-    @Query('agentId') agentId?: string,
+    @CurrentUser('sub') currentUserId: string,
+    @Query() query: ListDialogsQueryDto,
   ) {
-    return this.dialogsService.listDialogs(orgId, agentId);
+    return this.dialogsService.listDialogs(orgId, query, currentUserId);
+  }
+
+  @Get('counts')
+  async getCounts(
+    @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('sub') currentUserId: string,
+    @Query() query: DialogCountsQueryDto,
+  ) {
+    return this.dialogsService.getCounts(orgId, query.agentId, currentUserId);
+  }
+
+  @Post('bulk')
+  async bulkAction(
+    @CurrentUser('organizationId') orgId: string,
+    @Body() body: BulkActionDto,
+  ) {
+    return this.dialogsService.bulkAction(orgId, body.ids, body.action, body.assigneeId);
+  }
+
+  @Get(':id')
+  async getDialog(
+    @Param('id') dialogId: string,
+    @CurrentUser('organizationId') orgId: string,
+  ) {
+    return this.dialogsService.getDialog(dialogId, orgId);
   }
 
   @Get(':id/messages')
@@ -50,9 +103,17 @@ export class DialogsController {
   async sendOperatorMessage(
     @Param('id') dialogId: string,
     @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('sub') currentUserId: string,
     @Body() body: SendOperatorMessageDto,
   ) {
-    return this.dialogsService.sendOperatorMessage(dialogId, orgId, body.text, body.pauseAi);
+    return this.dialogsService.sendOperatorMessage(
+      dialogId,
+      orgId,
+      body.text,
+      body.pauseAi,
+      currentUserId,
+      body.fromDraft,
+    );
   }
 
   @Patch(':id/pause')
@@ -71,6 +132,41 @@ export class DialogsController {
     @Body() body: SetBanDto,
   ) {
     return this.dialogsService.setBanStatus(dialogId, orgId, body.isBanned);
+  }
+
+  @Patch(':id/assignee')
+  async setAssignee(
+    @Param('id') dialogId: string,
+    @CurrentUser('organizationId') orgId: string,
+    @Body() body: AssignDialogDto,
+  ) {
+    return this.dialogsService.setAssignee(dialogId, orgId, body.userId ?? null);
+  }
+
+  @Patch(':id/prompt')
+  async setActivePrompt(
+    @Param('id') dialogId: string,
+    @CurrentUser('organizationId') orgId: string,
+    @Body() body: SetPromptDto,
+  ) {
+    return this.dialogsService.setActivePrompt(dialogId, orgId, body.promptId ?? null);
+  }
+
+  @Post(':id/draft/regenerate')
+  async regenerateDraft(
+    @Param('id') dialogId: string,
+    @CurrentUser('organizationId') orgId: string,
+  ) {
+    return this.dialogsService.regenerateDraft(dialogId, orgId);
+  }
+
+  @Delete(':id/draft')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteDraft(
+    @Param('id') dialogId: string,
+    @CurrentUser('organizationId') orgId: string,
+  ) {
+    return this.dialogsService.deleteDraft(dialogId, orgId);
   }
 
   @Get(':id/function-calls')

@@ -71,8 +71,12 @@ export class CreateFunctionDto {
   templateText?: string | null;
 
   @IsOptional()
-  @IsIn(['continue', 'pause'])
-  afterAction?: 'continue' | 'pause' = 'continue';
+  @IsIn(['continue', 'pause', 'switch_prompt'])
+  afterAction?: 'continue' | 'pause' | 'switch_prompt' = 'continue';
+
+  @IsOptional()
+  @IsString()
+  targetPromptId?: string | null;
 
   @IsOptional()
   @IsBoolean()
@@ -118,8 +122,12 @@ export class UpdateFunctionDto {
   templateText?: string | null;
 
   @IsOptional()
-  @IsIn(['continue', 'pause'])
-  afterAction?: 'continue' | 'pause';
+  @IsIn(['continue', 'pause', 'switch_prompt'])
+  afterAction?: 'continue' | 'pause' | 'switch_prompt';
+
+  @IsOptional()
+  @IsString()
+  targetPromptId?: string | null;
 
   @IsOptional()
   @IsBoolean()

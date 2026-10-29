@@ -18,6 +18,8 @@ export function ChatView({
   onPause,
   pauseBusy,
   onSend,
+  onRegenerateDraft,
+  onDeleteDraft,
   onBack,
   onDetails,
   onRetryMessage,
@@ -32,7 +34,9 @@ export function ChatView({
   onRetry: () => void;
   onPause: () => void;
   pauseBusy: boolean;
-  onSend: (text: string) => Promise<void>;
+  onSend: (text: string, options?: { fromDraft?: boolean }) => Promise<void>;
+  onRegenerateDraft?: () => Promise<void>;
+  onDeleteDraft?: () => Promise<void>;
   onBack: () => void;
   onDetails: () => void;
   onRetryMessage: (message: Message) => Promise<void>;
@@ -211,6 +215,10 @@ export function ChatView({
         onSend={onSend}
         pauseOnSend={pauseOnOperatorMessage}
         disabled={dialog.isBanned}
+        aiDraft={dialog.aiDraft}
+        aiDraftAt={dialog.aiDraftAt}
+        onRegenerateDraft={onRegenerateDraft}
+        onDeleteDraft={onDeleteDraft}
       />
     </section>
   );

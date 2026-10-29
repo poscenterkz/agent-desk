@@ -11,9 +11,11 @@ import {
 } from '@/components/agents/function-templates';
 import { Badge, Button, Switch, buttonClasses } from '@/components/ui';
 import { api } from '@/lib/api';
+import { useCurrentRole } from '@/lib/hooks/use-current-role';
 import type { Agent, AgentFunction, AgentFunctionInput } from '@/lib/types';
 
 export default function AgentFunctionsPage() {
+  const { isOperator } = useCurrentRole();
   const params = useParams<{ id: string }>();
   const agentId = params.id;
 
@@ -135,10 +137,12 @@ export default function AgentFunctionsPage() {
             >
               ← К настройкам агента
             </Link>
-            <Button type="button" onClick={handleCreateNew}>
-              <Plus size={16} aria-hidden="true" />
-              Создать функцию
-            </Button>
+            {!isOperator && (
+              <Button type="button" onClick={handleCreateNew}>
+                <Plus size={16} aria-hidden="true" />
+                Создать функцию
+              </Button>
+            )}
           </div>
         </header>
 
@@ -288,6 +292,18 @@ export default function AgentFunctionsPage() {
                     {fn.afterAction === 'pause' && (
                       <Badge tone="warning">После: пауза</Badge>
                     )}
+                    {fn.afterAction === 'switch_prompt' && (
+                      <Badge tone="neutral">
+                        →{' '}
+                        {fn.targetPromptId === 'main'
+                          ? 'Основной'
+                          : agent?.prompts?.find(
+                              p => p.id === fn.targetPromptId,
+                            )?.name ||
+                            fn.targetPromptId ||
+                            'Основной'}
+                      </Badge>
+                    )}
                     {Boolean(fn.webhook?.url) && (
                       <Badge tone="info">Вебхук</Badge>
                     )}
@@ -302,9 +318,11 @@ export default function AgentFunctionsPage() {
       <FunctionDrawer
         open={drawerOpen}
         agentId={agentId}
+        prompts={agent?.prompts ?? []}
         initial={selectedFunction}
         onClose={() => setDrawerOpen(false)}
         onSaved={loadData}
+        readOnly={isOperator}
       />
     </div>
   );

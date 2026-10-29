@@ -8,9 +8,11 @@ import { AgentCardSkeleton } from '@/components/agents/agent-card-skeleton';
 import { Button, Input, buttonClasses } from '@/components/ui';
 import { api } from '@/lib/api';
 import { pluralRu } from '@/lib/format';
+import { useCurrentRole } from '@/lib/hooks/use-current-role';
 import type { Agent, Dialog, WhatsAppConnection } from '@/lib/types';
 
 export default function AgentsPage() {
+  const { canManageAgents } = useCurrentRole();
   const [agents, setAgents] = useState<Agent[]>([]);
   const [dialogs, setDialogs] = useState<Dialog[]>([]);
   const [statuses, setStatuses] = useState<Record<string, WhatsAppConnection | null>>({});
@@ -63,10 +65,12 @@ export default function AgentsPage() {
             Каждый агент — отдельный промпт, модель и свой номер WhatsApp
           </p>
         </div>
-        <Link href="/dashboard/agents/new" className={buttonClasses()}>
-          <Plus size={16} aria-hidden="true" />
-          Новый агент
-        </Link>
+        {canManageAgents && (
+          <Link href="/dashboard/agents/new" className={buttonClasses()}>
+            <Plus size={16} aria-hidden="true" />
+            Новый агент
+          </Link>
+        )}
       </header>
       <div className="flex flex-wrap items-center gap-3">
         <label className="w-full max-w-[360px]">

@@ -6,6 +6,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { BufferService, BufferedFragment } from './buffer.service';
 import { PreSendValidatorService } from './pre-send-validator.service';
 import { SplittingService } from './splitting.service';
+import { LimitsService } from './limits.service';
+import { KnowledgeService } from '../knowledge/knowledge.service';
+import { localDayStart } from '../../common/utils/day-start';
+import { isWithinSchedule, nextWorkStart } from '../../common/utils/schedule';
 import { LlmService, LlmConcurrencyLimitException } from '../llm/llm.service';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import {
@@ -13,6 +17,7 @@ import {
   BufferJobPayload,
   OutboundJobPayload,
   ResumeJobPayload,
+  FollowUpJobPayload,
 } from './orchestrator-queue.service';
 import { LlmMessage } from '../llm/interfaces/llm-provider.interface';
 
@@ -37,12 +42,15 @@ export class OrchestratorService implements OnModuleInit {
     private readonly whatsappService: WhatsAppService,
     private readonly queueService: OrchestratorQueueService,
     @Optional() private readonly configService?: ConfigService,
+    @Optional() private readonly limitsService?: LimitsService,
+    @Optional() private readonly knowledgeService?: KnowledgeService,
   ) {}
 
   onModuleInit() {
     this.queueService.registerBufferHandler(this.handleBufferJob.bind(this));
     this.queueService.registerOutboundHandler(this.handleOutboundJob.bind(this));
     this.queueService.registerResumeHandler(this.handleResumeJob.bind(this));
+    this.queueService.registerFollowUpHandler(this.handleFollowUpJob.bind(this));
   }
 
   /**
@@ -170,6 +178,33 @@ export class OrchestratorService implements OnModuleInit {
         lastMessageAt: new Date(),
       },
     });
+
+    // Check if recipient of a recent campaign (within 72 hours) -> mark REPLIED
+    if (this.prisma.campaignRecipient) {
+      const seventyTwoHoursAgo = new Date(Date.now() - 72 * 3600000);
+      const cleanDigits = senderPhone.replace(/\D/g, '');
+      await this.prisma.campaignRecipient.updateMany({
+        where: {
+          OR: [
+            { dialogId: dialog.id },
+            { phone: senderPhone },
+            { phone: cleanDigits },
+            { phone: '+' + cleanDigits },
+          ],
+          campaign: { agentId },
+          status: 'SENT',
+          sentAt: { gte: seventyTwoHoursAgo },
+        },
+        data: {
+          status: 'REPLIED',
+          repliedAt: new Date(),
+          dialogId: dialog.id,
+        },
+      }).catch(() => {});
+    }
+
+    // Inbound client message cancels any scheduled follow-up
+    await this.cancelFollowUp(dialog.id);
 
     // Interruption check: cancel all PENDING OutboundJobs for this dialog before buffering (Stage 5 Item 2)
     await this.prisma.outboundJob.updateMany({
@@ -615,6 +650,140 @@ export class OrchestratorService implements OnModuleInit {
       throw new Error(`Dialog not found: ${dialogId}`);
     }
 
+    // Limits check (Stage 8)
+    if (this.limitsService) {
+      const limitCheck = await this.limitsService.checkBeforeReply(agent, dialogId);
+      if (limitCheck.allowed === false) {
+        if (limitCheck.scope === 'agent') {
+          const now = new Date();
+          await this.prisma.dialog.update({
+            where: { id: dialogId },
+            data: {
+              lastError: 'Достигнут суточный лимит токенов агента',
+              lastErrorAt: now,
+            },
+          });
+          return '';
+        }
+
+        if (limitCheck.scope === 'client') {
+          const limitsConfig = (agent.limitsConfig as any) || {};
+          const limitMessage = limitsConfig.limitMessage ? String(limitsConfig.limitMessage).trim() : '';
+          if (limitMessage) {
+            const dayStart = localDayStart(agent.timezone || 'Europe/Moscow');
+            const alreadySent = await this.prisma.message.findFirst({
+              where: {
+                dialogId,
+                senderType: 'AGENT',
+                content: limitMessage,
+                createdAt: { gte: dayStart },
+              },
+            });
+
+            if (!alreadySent) {
+              const preCheck = await this.preSendValidator.validateBeforeSend(dialogId, jobCreatedAt);
+              if (preCheck.canSend) {
+                const assistantMessage = await this.prisma.message.create({
+                  data: {
+                    dialogId,
+                    direction: 'OUTBOUND',
+                    senderType: 'AGENT',
+                    content: limitMessage,
+                    tokensUsed: 0,
+                    status: 'PENDING',
+                    kind: 'limit',
+                  },
+                });
+                await this.prisma.dialog.update({
+                  where: { id: dialogId },
+                  data: { lastMessageAt: new Date() },
+                });
+
+                try {
+                  await this.whatsappService.sendMessage(agentId, dialog.clientPhone, limitMessage);
+                  await this.prisma.message.update({
+                    where: { id: assistantMessage.id },
+                    data: { status: 'SENT' },
+                  });
+                } catch (err: any) {
+                  this.logger.error(`Failed to send limit message: ${err.message}`);
+                  await this.prisma.message.update({
+                    where: { id: assistantMessage.id },
+                    data: { status: 'FAILED' },
+                  });
+                  throw err;
+                }
+              }
+            }
+          }
+          return '';
+        }
+      }
+    }
+
+    // Schedule check (Stage 13.1)
+    const scheduleConfig = (agent.scheduleConfig as any) || {};
+    if (scheduleConfig.enabled) {
+      const isWorkTime = isWithinSchedule(scheduleConfig, agent.timezone || 'Europe/Moscow', jobCreatedAt);
+      if (!isWorkTime) {
+        const offHoursMode = scheduleConfig.offHoursMode || 'silent';
+        if (offHoursMode === 'silent') {
+          return '';
+        }
+        if (offHoursMode === 'message') {
+          const offHoursMessage = scheduleConfig.offHoursMessage ? String(scheduleConfig.offHoursMessage).trim() : '';
+          if (offHoursMessage) {
+            const twelveHoursAgo = new Date(Date.now() - 12 * 3600000);
+            const alreadySent = await this.prisma.message.findFirst({
+              where: {
+                dialogId,
+                kind: 'offhours',
+                createdAt: { gte: twelveHoursAgo },
+              },
+            });
+
+            if (!alreadySent) {
+              const preCheck = await this.preSendValidator.validateBeforeSend(dialogId, jobCreatedAt);
+              if (preCheck.canSend) {
+                const offMessage = await this.prisma.message.create({
+                  data: {
+                    dialogId,
+                    direction: 'OUTBOUND',
+                    senderType: 'AGENT',
+                    content: offHoursMessage,
+                    tokensUsed: 0,
+                    status: 'PENDING',
+                    kind: 'offhours',
+                  },
+                });
+                await this.prisma.dialog.update({
+                  where: { id: dialogId },
+                  data: { lastMessageAt: new Date() },
+                });
+
+                try {
+                  await this.whatsappService.sendMessage(agentId, dialog.clientPhone, offHoursMessage);
+                  await this.prisma.message.update({
+                    where: { id: offMessage.id },
+                    data: { status: 'SENT' },
+                  });
+                } catch (err: any) {
+                  this.logger.error(`Failed to send offhours message: ${err.message}`);
+                  await this.prisma.message.update({
+                    where: { id: offMessage.id },
+                    data: { status: 'FAILED' },
+                  });
+                  throw err;
+                }
+              }
+            }
+          }
+          return '';
+        }
+        // If offHoursMode === 'reply', continue to LLM as normal
+      }
+    }
+
     // Context history fetch (Stage 5 Item 1):
     // Latest contextConfig.maxMessages (order desc + reverse), only status SENT, filter by maxAgeHours
     const contextConfig = (agent.contextConfig as any) || {};
@@ -639,16 +808,81 @@ export class OrchestratorService implements OnModuleInit {
 
     const recentMessages = recentMessagesDesc.reverse();
 
+    const agentPrompts = (agent.prompts as any[]) || [];
+    let activePromptContent = agent.systemPrompt;
+    if (dialog.activePromptId) {
+      const foundPrompt = agentPrompts.find((p: any) => p.id === dialog.activePromptId);
+      if (foundPrompt && foundPrompt.content) {
+        activePromptContent = foundPrompt.content;
+      }
+    }
+
     // Substitute prompt variables (Stage 5 Item 3)
     const renderedSystemPrompt = this.renderPromptVariables(
-      agent.systemPrompt,
+      activePromptContent,
       dialog.clientName,
       dialog.clientPhone,
       agent.timezone || 'Europe/Moscow',
     );
 
+    // Knowledge base RAG lookup (Stage 10)
+    let knowledgeRefs: Array<{ sourceId: string; sourceName: string; chunkId: string; position: number }> = [];
+    let knowledgePromptBlock = '';
+
+    if (this.knowledgeService) {
+      const kConfig = (agent.knowledgeConfig as any) || {};
+      if (kConfig.enabled && Array.isArray(kConfig.sourceIds) && kConfig.sourceIds.length > 0) {
+        const existingSources = await this.prisma.knowledgeSource.findMany({
+          where: { id: { in: kConfig.sourceIds }, organizationId: dialog.organizationId },
+          select: { id: true },
+        });
+        const validSourceIds = existingSources.map((s) => s.id);
+        if (validSourceIds.length > 0) {
+          const topK = Number(kConfig.topK ?? 4);
+          const maxChars = Number(kConfig.maxChars ?? 3000);
+
+          const foundChunks = await this.knowledgeService.search(
+            dialog.organizationId,
+            triggerText,
+            validSourceIds,
+            topK,
+          );
+
+          if (foundChunks.length > 0) {
+            let totalChars = 0;
+            const selectedChunks: typeof foundChunks = [];
+
+            for (const ch of foundChunks) {
+              if (totalChars + ch.content.length <= maxChars || selectedChunks.length === 0) {
+                selectedChunks.push(ch);
+                totalChars += ch.content.length;
+                if (totalChars >= maxChars) break;
+              } else {
+                break;
+              }
+            }
+
+            if (selectedChunks.length > 0) {
+              knowledgeRefs = selectedChunks.map((c) => ({
+                sourceId: c.sourceId,
+                sourceName: c.sourceName,
+                chunkId: c.chunkId,
+                position: c.position,
+              }));
+
+              const itemsText = selectedChunks
+                .map((c, idx) => `[${idx + 1}] «${c.sourceName}»\n${c.content}`)
+                .join('\n\n');
+
+              knowledgePromptBlock = `\n\n## Сведения из базы знаний\nОтвечай, опираясь на эти сведения, если они относятся к вопросу. Если нужного ответа в них нет — не выдумывай.\n\n${itemsText}`;
+            }
+          }
+        }
+      }
+    }
+
     const llmMessages: LlmMessage[] = [
-      { role: 'system', content: renderedSystemPrompt },
+      { role: 'system', content: renderedSystemPrompt + knowledgePromptBlock },
     ];
 
     for (const msg of recentMessages) {
@@ -938,6 +1172,34 @@ export class OrchestratorService implements OnModuleInit {
           shouldPauseAfter = true;
         }
 
+        // Check afterAction switch_prompt (Stage 9)
+        if (callStatus === 'OK' && targetFn.afterAction === 'switch_prompt') {
+          const newActivePromptId =
+            targetFn.targetPromptId === 'main' ? null : (targetFn.targetPromptId || null);
+          dialog.activePromptId = newActivePromptId;
+          await this.prisma.dialog.update({
+            where: { id: dialogId },
+            data: { activePromptId: newActivePromptId },
+          });
+
+          let nextRawPrompt = agent.systemPrompt;
+          if (newActivePromptId) {
+            const customPrompt = agentPrompts.find((p: any) => p.id === newActivePromptId);
+            if (customPrompt && customPrompt.content) {
+              nextRawPrompt = customPrompt.content;
+            }
+          }
+
+          const newRenderedPrompt = this.renderPromptVariables(
+            nextRawPrompt,
+            dialog.clientName,
+            dialog.clientPhone,
+            agent.timezone || 'Europe/Moscow',
+          );
+
+          llmMessages[0].content = newRenderedPrompt + knowledgePromptBlock;
+        }
+
         // Check responseMode
         if (targetFn.responseMode === 'template') {
           hasTemplateInIteration = true;
@@ -985,6 +1247,23 @@ export class OrchestratorService implements OnModuleInit {
 
     // Dispatch reply to client if finalReplyContent is available
     if (finalReplyContent) {
+      if (agent.replyMode === 'copilot') {
+        const now = new Date();
+        await this.prisma.dialog.update({
+          where: { id: dialogId },
+          data: {
+            aiDraft: finalReplyContent,
+            aiDraftAt: now,
+            aiDraftTokens: totalTokensUsed,
+            aiDraftKnowledgeRefs: knowledgeRefs.length > 0 ? (knowledgeRefs as any) : undefined,
+          },
+        });
+        if (shouldPauseAfter) {
+          await this.applyFunctionPause(dialogId, agent);
+        }
+        return finalReplyContent;
+      }
+
       const preCheck = await this.preSendValidator.validateBeforeSend(dialogId, jobCreatedAt);
       if (!preCheck.canSend) {
         this.logger.warn(`Aborted AI delivery for dialog ${dialogId}: Reason: ${preCheck.reason}`);
@@ -1002,6 +1281,8 @@ export class OrchestratorService implements OnModuleInit {
           content: finalReplyContent,
           tokensUsed: totalTokensUsed,
           status: 'PENDING',
+          kind: 'normal',
+          knowledgeRefs: knowledgeRefs.length > 0 ? (knowledgeRefs as any) : undefined,
         },
       });
 
@@ -1078,6 +1359,9 @@ export class OrchestratorService implements OnModuleInit {
             );
           }
         }
+        if (agent.replyMode !== 'copilot') {
+          await this.scheduleNextFollowUp(dialogId, 0);
+        }
       } catch (postDeliveryErr: any) {
         this.logger.error(
           `Post-delivery failure after Part 0 was sent for dialog ${dialogId}: ${postDeliveryErr.message}. Suppressing error to avoid duplicate messages to client.`,
@@ -1106,6 +1390,7 @@ export class OrchestratorService implements OnModuleInit {
     }
 
     const now = new Date();
+    await this.cancelFollowUp(dialogId);
     await this.prisma.dialog.update({
       where: { id: dialogId },
       data: {
@@ -1225,5 +1510,259 @@ export class OrchestratorService implements OnModuleInit {
     if (normalized.startsWith('fe80')) return true; // fe80::/10 (link-local)
 
     return false;
+  }
+
+  async generateDraft(dialogId: string, agentId: string): Promise<string> {
+    const lockToken = await this.bufferService.acquireDialogLock(dialogId);
+    if (!lockToken) {
+      throw new Error(`Диалог ${dialogId} заблокирован другой операцией`);
+    }
+    try {
+      return await this.generateAndDispatchReply(dialogId, agentId, '');
+    } finally {
+      await this.bufferService.releaseDialogLock(dialogId, lockToken);
+    }
+  }
+
+  async cancelFollowUp(dialogId: string): Promise<void> {
+    if (this.queueService && typeof (this.queueService as any).cancelFollowUpJob === 'function') {
+      await this.queueService.cancelFollowUpJob(dialogId).catch(() => {});
+    }
+    await this.prisma.dialog.update({
+      where: { id: dialogId },
+      data: {
+        followUpAt: null,
+        followUpStep: 0,
+      },
+    }).catch(() => {});
+  }
+
+  async scheduleNextFollowUp(dialogId: string, stepIndex: number): Promise<void> {
+    const dialog = await this.prisma.dialog.findUnique({
+      where: { id: dialogId },
+      include: { agent: true },
+    });
+    if (!dialog || dialog.isPaused || dialog.isBanned) {
+      return;
+    }
+    const agent = dialog.agent;
+    if (!agent || !agent.isActive || agent.replyMode === 'copilot') {
+      return;
+    }
+    const followUpConfig = (agent.followUpConfig as any) || {};
+    if (!followUpConfig.enabled || !Array.isArray(followUpConfig.steps) || followUpConfig.steps.length === 0) {
+      return;
+    }
+    if (stepIndex >= followUpConfig.steps.length) {
+      await this.prisma.dialog.update({
+        where: { id: dialogId },
+        data: { followUpAt: null },
+      });
+      return;
+    }
+
+    const step = followUpConfig.steps[stepIndex];
+    const delayMinutes = Number(step.delayMinutes ?? 1);
+    const now = new Date();
+    let targetTime = new Date(now.getTime() + delayMinutes * 60000);
+
+    const scheduleConfig = (agent.scheduleConfig as any) || {};
+    if (scheduleConfig.enabled) {
+      const isWorkTime = isWithinSchedule(scheduleConfig, agent.timezone || 'Europe/Moscow', targetTime);
+      if (!isWorkTime) {
+        const nextStart = nextWorkStart(scheduleConfig, agent.timezone || 'Europe/Moscow', targetTime);
+        if (nextStart) {
+          targetTime = nextStart;
+        }
+      }
+    }
+
+    const delayMs = Math.max(0, targetTime.getTime() - Date.now());
+
+    await this.prisma.dialog.update({
+      where: { id: dialogId },
+      data: {
+        followUpStep: stepIndex,
+        followUpAt: targetTime,
+      },
+    });
+
+    if (this.queueService && typeof (this.queueService as any).scheduleFollowUpJob === 'function') {
+      await this.queueService.scheduleFollowUpJob(dialogId, stepIndex, delayMs);
+    }
+  }
+
+  async executeFollowUpStep(dialogId: string, stepIndex?: number): Promise<void> {
+    const lockToken = await this.bufferService.acquireDialogLock(dialogId);
+    if (!lockToken) {
+      this.logger.warn(`Could not acquire lock for follow-up in dialog ${dialogId}`);
+      return;
+    }
+
+    try {
+      const dialog = await this.prisma.dialog.findUnique({
+        where: { id: dialogId },
+        include: { agent: true },
+      });
+
+      if (!dialog || dialog.isPaused || dialog.isBanned) {
+        await this.cancelFollowUp(dialogId);
+        return;
+      }
+
+      const agent = dialog.agent;
+      if (!agent || !agent.isActive || agent.replyMode === 'copilot') {
+        await this.cancelFollowUp(dialogId);
+        return;
+      }
+
+      const followUpConfig = (agent.followUpConfig as any) || {};
+      if (!followUpConfig.enabled || !Array.isArray(followUpConfig.steps) || followUpConfig.steps.length === 0) {
+        await this.cancelFollowUp(dialogId);
+        return;
+      }
+
+      const currentStepIdx = stepIndex !== undefined ? stepIndex : dialog.followUpStep;
+      if (currentStepIdx >= followUpConfig.steps.length) {
+        await this.prisma.dialog.update({
+          where: { id: dialogId },
+          data: { followUpAt: null },
+        });
+        return;
+      }
+
+      const step = followUpConfig.steps[currentStepIdx];
+
+      // Schedule check: if outside working hours, postpone to nextWorkStart
+      const scheduleConfig = (agent.scheduleConfig as any) || {};
+      if (scheduleConfig.enabled) {
+        const now = new Date();
+        const isWork = isWithinSchedule(scheduleConfig, agent.timezone || 'Europe/Moscow', now);
+        if (!isWork) {
+          const nextStart = nextWorkStart(scheduleConfig, agent.timezone || 'Europe/Moscow', now);
+          if (nextStart) {
+            const delayMs = Math.max(0, nextStart.getTime() - Date.now());
+            await this.prisma.dialog.update({
+              where: { id: dialogId },
+              data: { followUpAt: nextStart },
+            });
+            if (this.queueService && typeof (this.queueService as any).scheduleFollowUpJob === 'function') {
+              await this.queueService.scheduleFollowUpJob(dialogId, currentStepIdx, delayMs);
+            }
+            return;
+          }
+        }
+      }
+
+      // Limits check (Stage 8)
+      if (this.limitsService) {
+        const limitCheck = await this.limitsService.checkBeforeReply(agent, dialogId);
+        if (limitCheck.allowed === false) {
+          this.logger.warn(`Follow-up skipped due to limits for dialog ${dialogId}`);
+          return;
+        }
+      }
+
+      let content = '';
+      let tokensUsed = 0;
+
+      if (step.mode === 'template') {
+        const variables = (dialog.variables as Record<string, any>) || {};
+        content = (step.text || '').replace(/\{\{([a-zA-Z0-9_.]+)\}\}/g, (match: string, key: string) => {
+          const lower = key.toLowerCase();
+          if (lower === 'client_name' || lower === 'name') return dialog.clientName || '';
+          if (lower === 'client_phone' || lower === 'phone') return dialog.clientPhone;
+          if (lower.startsWith('dialog.')) {
+            const varName = lower.slice(7);
+            return variables[varName] !== undefined && variables[varName] !== null ? String(variables[varName]) : match;
+          }
+          if (variables[key] !== undefined && variables[key] !== null) {
+            return String(variables[key]);
+          }
+          return match;
+        });
+      } else if (step.mode === 'ai') {
+        const promptInstruction = `\n\n## Дожим\nКлиент не отвечает. ${step.text}\nНапиши одно короткое ненавязчивое сообщение.`;
+        const systemPrompt = (agent.systemPrompt || '') + promptInstruction;
+
+        const recentMessagesDesc = await this.prisma.message.findMany({
+          where: { dialogId, status: 'SENT' },
+          orderBy: { createdAt: 'desc' },
+          take: 10,
+        });
+        const history = recentMessagesDesc.reverse().map((m) => ({
+          role: m.senderType === 'CLIENT' ? ('user' as const) : ('assistant' as const),
+          content: m.content,
+        }));
+
+        const llmRes = await this.llmService.generateReply(
+          agent.organizationId,
+          [
+            { role: 'system', content: systemPrompt },
+            ...history,
+          ],
+          {
+            model: agent.model || 'gpt-4o-mini',
+            temperature: agent.temperature ?? 0.5,
+          },
+        );
+        content = llmRes.content || '';
+        tokensUsed = (llmRes.usage?.promptTokens || 0) + (llmRes.usage?.completionTokens || 0);
+      }
+
+      if (content.trim().length > 0) {
+        const msg = await this.prisma.message.create({
+          data: {
+            dialogId,
+            direction: 'OUTBOUND',
+            senderType: 'AGENT',
+            content,
+            tokensUsed,
+            status: 'PENDING',
+            kind: 'followup',
+          },
+        });
+
+        const now = new Date();
+        await this.prisma.dialog.update({
+          where: { id: dialogId },
+          data: {
+            lastMessageAt: now,
+            followUpStep: currentStepIdx + 1,
+          },
+        });
+
+        try {
+          await this.whatsappService.sendMessage(agent.id, dialog.clientPhone, content);
+          await this.prisma.message.update({
+            where: { id: msg.id },
+            data: { status: 'SENT' },
+          });
+        } catch (err: any) {
+          this.logger.error(`Failed to send follow-up message: ${err.message}`);
+          await this.prisma.message.update({
+            where: { id: msg.id },
+            data: { status: 'FAILED' },
+          });
+          throw err;
+        }
+
+        // Plan next step if available
+        if (currentStepIdx + 1 < followUpConfig.steps.length) {
+          await this.scheduleNextFollowUp(dialogId, currentStepIdx + 1);
+        } else {
+          await this.prisma.dialog.update({
+            where: { id: dialogId },
+            data: { followUpAt: null },
+          });
+        }
+      }
+    } finally {
+      await this.bufferService.releaseDialogLock(dialogId, lockToken);
+    }
+  }
+
+  private async handleFollowUpJob(data: FollowUpJobPayload): Promise<void> {
+    await this.executeFollowUpStep(data.dialogId, data.stepIndex);
   }
 }

@@ -12,6 +12,9 @@ import { DialogsModule } from './modules/dialogs/dialogs.module';
 import { MockModule } from './modules/mock/mock.module';
 import { FunctionsModule } from './modules/functions/functions.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
+import { KnowledgeModule } from './modules/knowledge/knowledge.module';
+import { TeamModule } from './modules/team/team.module';
+import { CampaignsModule } from './modules/campaigns/campaigns.module';
 
 @Module({
   imports: [
@@ -32,6 +35,9 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
     MockModule,
     FunctionsModule,
     AnalyticsModule,
+    KnowledgeModule,
+    TeamModule,
+    CampaignsModule,
   ],
 })
 export class AppModule {}

@@ -12,7 +12,13 @@ const legend: { status: WhatsAppStatus; description: string }[] = [
   { status: 'BLOCKED', description: 'номер заблокирован' },
 ];
 
-export function WhatsAppPanel({ agentId }: { agentId?: string }) {
+export function WhatsAppPanel({
+  agentId,
+  readOnly = false,
+}: {
+  agentId?: string;
+  readOnly?: boolean;
+}) {
   const [connection, setConnection] = useState<WhatsAppConnection | null>(null);
   const [loading, setLoading] = useState(Boolean(agentId));
   const [busy, setBusy] = useState(false);
@@ -129,7 +135,7 @@ export function WhatsAppPanel({ agentId }: { agentId?: string }) {
         {agentId && !loading && !connection && (
           <Button variant="ghost" type="button" onClick={() => void refresh()}>Повторить</Button>
         )}
-        {status === 'DISCONNECTED' && (
+        {status === 'DISCONNECTED' && !readOnly && (
           <Button type="button" disabled={busy} onClick={() => void connect()}>Подключить</Button>
         )}
         {status === 'QR_READY' && (
@@ -151,7 +157,7 @@ export function WhatsAppPanel({ agentId }: { agentId?: string }) {
               <li>Настройки → Связанные устройства</li>
               <li>Нажмите «Привязать устройство» и наведите камеру</li>
             </ol>
-            {mockScanAvailable && (
+            {mockScanAvailable && !readOnly && (
               <>
                 <Button variant="ghost" size="sm" type="button" disabled={busy}
                   onClick={() => void mockScan()}>
@@ -160,9 +166,11 @@ export function WhatsAppPanel({ agentId }: { agentId?: string }) {
                 <p className="text-xs text-secondary">Только для тестового провайдера</p>
               </>
             )}
-            <Button variant="ghost" type="button" disabled={busy} onClick={() => void connect()}>
-              Обновить QR
-            </Button>
+            {!readOnly && (
+              <Button variant="ghost" type="button" disabled={busy} onClick={() => void connect()}>
+                Обновить QR
+              </Button>
+            )}
           </>
         )}
         {status === 'CONNECTED' && connection?.phoneNumber && (
@@ -171,7 +179,7 @@ export function WhatsAppPanel({ agentId }: { agentId?: string }) {
         {status === 'BLOCKED' && (
           <p className="text-sm text-error-ink">Номер заблокирован WhatsApp.</p>
         )}
-        {status && status !== 'DISCONNECTED' && (
+        {status && status !== 'DISCONNECTED' && !readOnly && (
           <Button variant="danger" type="button" disabled={busy} onClick={() => void disconnect()}>
             Отключить
           </Button>

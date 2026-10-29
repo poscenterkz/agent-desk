@@ -23,6 +23,11 @@ export interface ResumeJobPayload {
   pausedAt: string;
 }
 
+export interface FollowUpJobPayload {
+  dialogId: string;
+  stepIndex: number;
+}
+
 const DEFAULT_CLEANUP_OPTIONS = {
   removeOnComplete: { age: 7 * 24 * 3600, count: 1000 },
   removeOnFail: { age: 7 * 24 * 3600, count: 1000 },
@@ -35,20 +40,24 @@ export class OrchestratorQueueService implements OnModuleInit, OnModuleDestroy {
   private bufferQueue: Queue<BufferJobPayload>;
   private outboundQueue: Queue<OutboundJobPayload>;
   private resumeQueue: Queue<ResumeJobPayload>;
+  private followUpQueue: Queue<FollowUpJobPayload>;
 
   private bufferWorker?: Worker<BufferJobPayload>;
   private outboundWorker?: Worker<OutboundJobPayload>;
   private resumeWorker?: Worker<ResumeJobPayload>;
+  private followUpWorker?: Worker<FollowUpJobPayload>;
 
   private bufferHandler?: (data: BufferJobPayload, job?: Job<BufferJobPayload>) => Promise<void>;
   private outboundHandler?: (data: OutboundJobPayload, job?: Job<OutboundJobPayload>) => Promise<void>;
   private resumeHandler?: (data: ResumeJobPayload, job?: Job<ResumeJobPayload>) => Promise<void>;
+  private followUpHandler?: (data: FollowUpJobPayload, job?: Job<FollowUpJobPayload>) => Promise<void>;
 
   constructor(private readonly config: ConfigService) {
     const connection = getRedisConnectionOptions(this.config);
     this.bufferQueue = new Queue<BufferJobPayload>('dialog-buffer-queue', { connection });
     this.outboundQueue = new Queue<OutboundJobPayload>('dialog-outbound-queue', { connection });
     this.resumeQueue = new Queue<ResumeJobPayload>('dialog-resume-queue', { connection });
+    this.followUpQueue = new Queue<FollowUpJobPayload>('dialog-followup-queue', { connection });
   }
 
   registerBufferHandler(handler: (data: BufferJobPayload, job?: Job<BufferJobPayload>) => Promise<void>) {
@@ -61,6 +70,10 @@ export class OrchestratorQueueService implements OnModuleInit, OnModuleDestroy {
 
   registerResumeHandler(handler: (data: ResumeJobPayload, job?: Job<ResumeJobPayload>) => Promise<void>) {
     this.resumeHandler = handler;
+  }
+
+  registerFollowUpHandler(handler: (data: FollowUpJobPayload, job?: Job<FollowUpJobPayload>) => Promise<void>) {
+    this.followUpHandler = handler;
   }
 
   async onModuleInit() {
@@ -96,6 +109,16 @@ export class OrchestratorQueueService implements OnModuleInit, OnModuleDestroy {
       { connection, concurrency: 5 },
     );
 
+    this.followUpWorker = new Worker<FollowUpJobPayload>(
+      'dialog-followup-queue',
+      async (job: Job<FollowUpJobPayload>) => {
+        if (this.followUpHandler) {
+          await this.followUpHandler(job.data, job);
+        }
+      },
+      { connection, concurrency: 5 },
+    );
+
     this.bufferWorker.on('failed', (job, err) => {
       this.logger.error(`Buffer job ${job?.id} failed: ${err.message}`);
     });
@@ -106,6 +129,10 @@ export class OrchestratorQueueService implements OnModuleInit, OnModuleDestroy {
 
     this.resumeWorker.on('failed', (job, err) => {
       this.logger.error(`Resume job ${job?.id} failed: ${err.message}`);
+    });
+
+    this.followUpWorker.on('failed', (job, err) => {
+      this.logger.error(`FollowUp job ${job?.id} failed: ${err.message}`);
     });
   }
 
@@ -218,15 +245,61 @@ export class OrchestratorQueueService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * Schedule or reschedule a follow-up step job.
+   * Job ID is strictly followup:<dialogId>. Existing job is removed first.
+   */
+  async scheduleFollowUpJob(dialogId: string, stepIndex: number, delayMs: number): Promise<void> {
+    const jobId = `followup__${dialogId}`;
+    try {
+      const existing = await this.followUpQueue.getJob(jobId);
+      if (existing) {
+        await existing.remove();
+        this.logger.debug(`Removed existing follow-up job ${jobId} to reschedule`);
+      }
+    } catch (err: any) {
+      this.logger.debug(`Could not remove existing follow-up job ${jobId}: ${err.message}`);
+    }
+
+    await this.followUpQueue.add(
+      'followup-step',
+      { dialogId, stepIndex },
+      {
+        jobId,
+        delay: Math.max(delayMs, 0),
+        ...DEFAULT_CLEANUP_OPTIONS,
+      },
+    );
+    this.logger.log(`Scheduled follow-up job ${jobId} (step ${stepIndex}) in ${delayMs}ms`);
+  }
+
+  /**
+   * Cancel an existing follow-up job
+   */
+  async cancelFollowUpJob(dialogId: string): Promise<void> {
+    const jobId = `followup__${dialogId}`;
+    try {
+      const existing = await this.followUpQueue.getJob(jobId);
+      if (existing) {
+        await existing.remove();
+        this.logger.debug(`Cancelled follow-up job ${jobId}`);
+      }
+    } catch (err: any) {
+      this.logger.debug(`Could not cancel follow-up job ${jobId}: ${err.message}`);
+    }
+  }
+
   async onModuleDestroy() {
     this.logger.log('Shutting down BullMQ workers and queues...');
     try {
       await this.bufferWorker?.close();
       await this.outboundWorker?.close();
       await this.resumeWorker?.close();
+      await this.followUpWorker?.close();
       await this.bufferQueue?.close();
       await this.outboundQueue?.close();
       await this.resumeQueue?.close();
+      await this.followUpQueue?.close();
     } catch (err: any) {
       this.logger.warn(`Error during BullMQ shutdown: ${err.message}`);
     }

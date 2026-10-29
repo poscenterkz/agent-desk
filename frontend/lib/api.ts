@@ -3,14 +3,31 @@ import type {
   AgentFunction,
   AgentFunctionInput,
   AgentInput,
+  AgentUsage,
   AnalyticsParams,
   AnalyticsSummary,
   AuthResponse,
+  Campaign,
+  CampaignImportResult,
+  CampaignPreviewItem,
+  CampaignRecipient,
+  CampaignSummary,
   Dialog,
+  DialogBulkAction,
+  DialogBulkResult,
+  DialogCounts,
+  DialogsQueryParams,
   FunctionCall,
   InboundInput,
   InboundResponse,
+  KnowledgeChunk,
+  KnowledgeSearchResult,
+  KnowledgeSource,
+  KnowledgeSourceSummary,
   Message,
+  PublicInvitation,
+  TeamInvitation,
+  TeamMember,
   User,
   WhatsAppConnection,
 } from './types';
@@ -106,6 +123,9 @@ async function request<T>(
   }
 
   if (!response.ok) {
+    if (response.status === 403) {
+      throw new ApiError('Недостаточно прав', 403);
+    }
     const raw = await response.text().catch(() => '');
     let data: { message?: string | string[] } = {};
     try {
@@ -164,17 +184,54 @@ export const api = {
     `/api/agents/${encodeURIComponent(id)}/whatsapp/mock-scan`,
     { method: 'POST' },
   ),
-  dialogs: (agentId?: string) => request<Dialog[]>(
-    `/api/dialogs${agentId ? `?agentId=${encodeURIComponent(agentId)}` : ''}`,
-  ),
-  messages: (id: string) => request<Message[]>(`/api/dialogs/${encodeURIComponent(id)}/messages`),
-  sendMessage: (id: string, text: string, pauseAi?: boolean) => request<Message>(
-    `/api/dialogs/${encodeURIComponent(id)}/messages`,
-    {
+  dialogs: (params?: DialogsQueryParams | string) => {
+    if (typeof params === 'string') {
+      return request<Dialog[]>(
+        `/api/dialogs?agentId=${encodeURIComponent(params)}`,
+      );
+    }
+    const query = new URLSearchParams();
+    if (params?.agentId) query.set('agentId', params.agentId);
+    if (params?.status && params.status !== 'all') {
+      query.set('status', params.status);
+    }
+    if (params?.assignee) query.set('assignee', params.assignee);
+    if (params?.q) query.set('q', params.q);
+    if (params?.limit) query.set('limit', String(params.limit));
+    if (params?.before) query.set('before', params.before);
+    const qs = query.toString();
+    return request<Dialog[]>(`/api/dialogs${qs ? `?${qs}` : ''}`);
+  },
+  dialogCounts: (agentId?: string) =>
+    request<DialogCounts>(
+      `/api/dialogs/counts${agentId ? `?agentId=${encodeURIComponent(agentId)}` : ''}`,
+    ),
+  bulkDialogs: (data: {
+    ids: string[];
+    action: DialogBulkAction;
+    assigneeId?: string | null;
+  }) =>
+    request<DialogBulkResult>('/api/dialogs/bulk', {
       method: 'POST',
-      body: body({ text, ...(pauseAi === undefined ? {} : { pauseAi }) }),
-    },
-  ),
+      body: body(data),
+    }),
+  messages: (id: string) => request<Message[]>(`/api/dialogs/${encodeURIComponent(id)}/messages`),
+  sendMessage: (
+    id: string,
+    text: string,
+    options?: { pauseAi?: boolean; fromDraft?: boolean } | boolean,
+  ) => {
+    const opts = typeof options === 'boolean'
+      ? { pauseAi: options }
+      : (options ?? {});
+    return request<Message>(
+      `/api/dialogs/${encodeURIComponent(id)}/messages`,
+      {
+        method: 'POST',
+        body: body({ text, ...opts }),
+      },
+    );
+  },
   pause: (id: string, isPaused: boolean) => request<Dialog>(
     `/api/dialogs/${encodeURIComponent(id)}/pause`,
     { method: 'PATCH', body: body({ isPaused }) },
@@ -183,10 +240,143 @@ export const api = {
     `/api/dialogs/${encodeURIComponent(id)}/ban`,
     { method: 'PATCH', body: body({ isBanned }) },
   ),
+  updateDialogPrompt: (id: string, promptId: string) => request<Dialog>(
+    `/api/dialogs/${encodeURIComponent(id)}/prompt`,
+    { method: 'PATCH', body: body({ promptId }) },
+  ),
+  updateDialogAssignee: (dialogId: string, userId: string | null) =>
+    request<Dialog>(`/api/dialogs/${encodeURIComponent(dialogId)}/assignee`, {
+      method: 'PATCH',
+      body: body({ userId }),
+    }),
+  regenerateDraft: (dialogId: string) =>
+    request<{ aiDraft: string; aiDraftAt: string }>(
+      `/api/dialogs/${encodeURIComponent(dialogId)}/draft/regenerate`,
+      { method: 'POST' },
+    ),
+  deleteDraft: (dialogId: string) =>
+    request<void>(
+      `/api/dialogs/${encodeURIComponent(dialogId)}/draft`,
+      { method: 'DELETE' },
+    ),
+  runFollowup: (dialogId: string) =>
+    request<void>(
+      `/api/mock/dialogs/${encodeURIComponent(dialogId)}/run-followup`,
+      { method: 'POST' },
+    ),
+  teamMembers: () => request<TeamMember[]>('/api/team/members'),
+  updateMemberRole: (userId: string, role: 'ADMIN' | 'OPERATOR') =>
+    request<TeamMember>(
+      `/api/team/members/${encodeURIComponent(userId)}`,
+      { method: 'PATCH', body: body({ role }) },
+    ),
+  deleteMember: (userId: string) =>
+    request<void>(
+      `/api/team/members/${encodeURIComponent(userId)}`,
+      { method: 'DELETE' },
+    ),
+  teamInvitations: () => request<TeamInvitation[]>('/api/team/invitations'),
+  createInvitation: (email: string, role: 'ADMIN' | 'OPERATOR') =>
+    request<{ invitation: TeamInvitation; inviteUrl: string }>(
+      '/api/team/invitations',
+      { method: 'POST', body: body({ email, role }) },
+    ),
+  deleteInvitation: (id: string) =>
+    request<void>(
+      `/api/team/invitations/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    ),
+  getPublicInvitation: (token: string) =>
+    request<PublicInvitation>(
+      `/api/invitations/${encodeURIComponent(token)}`,
+    ),
+  acceptInvitation: (token: string, password: string) =>
+    request<AuthResponse>(
+      `/api/invitations/${encodeURIComponent(token)}/accept`,
+      { method: 'POST', body: body({ password }) },
+    ),
+  campaigns: () => request<CampaignSummary[]>('/api/campaigns'),
+  campaign: (id: string) =>
+    request<Campaign>(`/api/campaigns/${encodeURIComponent(id)}`),
+  createCampaign: (data: {
+    name: string;
+    agentId: string;
+    template: string;
+    ratePerMinute?: number;
+  }) => request<Campaign>('/api/campaigns', { method: 'POST', body: body(data) }),
+  updateCampaign: (
+    id: string,
+    data: {
+      name?: string;
+      agentId?: string;
+      template?: string;
+      ratePerMinute?: number;
+    },
+  ) =>
+    request<Campaign>(
+      `/api/campaigns/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: body(data) },
+    ),
+  deleteCampaign: (id: string) =>
+    request<void>(
+      `/api/campaigns/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    ),
+  uploadRecipients: (id: string, csv: string) =>
+    request<CampaignImportResult>(
+      `/api/campaigns/${encodeURIComponent(id)}/recipients`,
+      { method: 'POST', body: body({ csv }) },
+    ),
+  clearRecipients: (id: string) =>
+    request<void>(
+      `/api/campaigns/${encodeURIComponent(id)}/recipients`,
+      { method: 'DELETE' },
+    ),
+  campaignRecipients: (
+    id: string,
+    params?: { status?: string; limit?: number; offset?: number },
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set('status', params.status);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.offset) qs.set('offset', String(params.offset));
+    const q = qs.toString();
+    return request<{ items: CampaignRecipient[]; total: number }>(
+      `/api/campaigns/${encodeURIComponent(id)}/recipients${q ? '?' + q : ''}`,
+    );
+  },
+  previewCampaign: (id: string) =>
+    request<CampaignPreviewItem[]>(
+      `/api/campaigns/${encodeURIComponent(id)}/preview`,
+      { method: 'POST' },
+    ),
+  startCampaign: (id: string, data?: { scheduledAt?: string }) =>
+    request<Campaign>(
+      `/api/campaigns/${encodeURIComponent(id)}/start`,
+      { method: 'POST', body: body(data ?? {}) },
+    ),
+  pauseCampaign: (id: string) =>
+    request<Campaign>(
+      `/api/campaigns/${encodeURIComponent(id)}/pause`,
+      { method: 'POST' },
+    ),
+  resumeCampaign: (id: string) =>
+    request<Campaign>(
+      `/api/campaigns/${encodeURIComponent(id)}/resume`,
+      { method: 'POST' },
+    ),
+  cancelCampaign: (id: string) =>
+    request<Campaign>(
+      `/api/campaigns/${encodeURIComponent(id)}/cancel`,
+      { method: 'POST' },
+    ),
   inbound: (data: InboundInput) => request<InboundResponse>('/api/mock/inbound-message', {
     method: 'POST',
     body: body(data),
   }),
+  agentUsage: (agentId: string) => request<AgentUsage>(
+    `/api/agents/${encodeURIComponent(agentId)}/usage`,
+  ),
   functions: (agentId: string) => request<AgentFunction[]>(
     `/api/agents/${encodeURIComponent(agentId)}/functions`,
   ),
@@ -205,6 +395,39 @@ export const api = {
   functionCalls: (dialogId: string) => request<FunctionCall[]>(
     `/api/dialogs/${encodeURIComponent(dialogId)}/function-calls`,
   ),
+  knowledgeSources: () => request<KnowledgeSourceSummary[]>('/api/knowledge'),
+  createKnowledgeSource: (data: { name: string; content: string }) =>
+    request<KnowledgeSource>('/api/knowledge', {
+      method: 'POST',
+      body: body(data),
+    }),
+  knowledgeSource: (id: string) =>
+    request<KnowledgeSource>(`/api/knowledge/${encodeURIComponent(id)}`),
+  updateKnowledgeSource: (
+    id: string,
+    data: { name?: string; content?: string },
+  ) =>
+    request<KnowledgeSource>(`/api/knowledge/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: body(data),
+    }),
+  deleteKnowledgeSource: (id: string) =>
+    request<void>(`/api/knowledge/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  knowledgeChunks: (id: string) =>
+    request<KnowledgeChunk[]>(
+      `/api/knowledge/${encodeURIComponent(id)}/chunks`,
+    ),
+  knowledgeSearch: (data: {
+    query: string;
+    sourceIds?: string[];
+    topK?: number;
+  }) =>
+    request<KnowledgeSearchResult[]>('/api/knowledge/search', {
+      method: 'POST',
+      body: body(data),
+    }),
   analyticsSummary: (params: AnalyticsParams = {}) => {
     const query = new URLSearchParams();
     if (params.from) query.set('from', params.from);

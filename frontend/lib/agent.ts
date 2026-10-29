@@ -1,4 +1,4 @@
-import type { Agent, AgentInput } from './types';
+import type { Agent, AgentInput, AgentPrompt } from './types';
 
 export const defaultAgent: AgentInput = {
   name: '',
@@ -25,17 +25,56 @@ export const defaultAgent: AgentInput = {
   keywordConfig: { stopPhrases: [], resumePhrases: [] },
   timezone: 'Europe/Moscow',
   toolCallsLimit: 10,
+  limitsConfig: {
+    dailyTokens: 0,
+    clientDailyTokens: 0,
+    limitMessage: '',
+  },
+  prompts: [],
+  knowledgeConfig: {
+    enabled: false,
+    sourceIds: [],
+    topK: 4,
+    maxChars: 3000,
+  },
+  scheduleConfig: {
+    enabled: false,
+    days: {},
+    offHoursMode: 'silent',
+    offHoursMessage: '',
+  },
+  replyMode: 'auto',
+  followUpConfig: {
+    enabled: false,
+    steps: [],
+  },
 };
 
 type AgentFromApi = Omit<
   Agent,
-  'contextConfig' | 'splittingConfig' | 'pauseConfig' | 'keywordConfig' | 'timezone'
+  | 'contextConfig'
+  | 'splittingConfig'
+  | 'pauseConfig'
+  | 'keywordConfig'
+  | 'timezone'
+  | 'limitsConfig'
+  | 'prompts'
+  | 'knowledgeConfig'
+  | 'scheduleConfig'
+  | 'replyMode'
+  | 'followUpConfig'
 > & {
   contextConfig?: Partial<Agent['contextConfig']> | null;
   splittingConfig?: Partial<AgentInput['splittingConfig']> | null;
   pauseConfig?: Partial<AgentInput['pauseConfig']> | null;
   keywordConfig?: Partial<AgentInput['keywordConfig']> | null;
   timezone?: string | null;
+  limitsConfig?: Partial<AgentInput['limitsConfig']> | null;
+  prompts?: AgentPrompt[] | null;
+  knowledgeConfig?: Partial<AgentInput['knowledgeConfig']> | null;
+  scheduleConfig?: Partial<AgentInput['scheduleConfig']> | null;
+  replyMode?: AgentInput['replyMode'] | null;
+  followUpConfig?: Partial<AgentInput['followUpConfig']> | null;
 };
 
 export function normalizeAgent(agent: AgentFromApi): AgentInput {
@@ -65,5 +104,59 @@ export function normalizeAgent(agent: AgentFromApi): AgentInput {
     toolCallsLimit: typeof agent.toolCallsLimit === 'number'
       ? agent.toolCallsLimit
       : (defaultAgent.toolCallsLimit ?? 10),
+    limitsConfig: {
+      dailyTokens: typeof agent.limitsConfig?.dailyTokens === 'number'
+        ? agent.limitsConfig.dailyTokens
+        : defaultAgent.limitsConfig.dailyTokens,
+      clientDailyTokens: typeof agent.limitsConfig?.clientDailyTokens === 'number'
+        ? agent.limitsConfig.clientDailyTokens
+        : defaultAgent.limitsConfig.clientDailyTokens,
+      limitMessage: typeof agent.limitsConfig?.limitMessage === 'string'
+        ? agent.limitsConfig.limitMessage
+        : defaultAgent.limitsConfig.limitMessage,
+    },
+    prompts: Array.isArray(agent.prompts)
+      ? agent.prompts.map(p => ({
+          id: String(p.id),
+          name: String(p.name),
+          content: String(p.content),
+        }))
+      : [],
+    knowledgeConfig: {
+      enabled: Boolean(agent.knowledgeConfig?.enabled),
+      sourceIds: Array.isArray(agent.knowledgeConfig?.sourceIds)
+        ? agent.knowledgeConfig.sourceIds.map(String)
+        : defaultAgent.knowledgeConfig.sourceIds,
+      topK: typeof agent.knowledgeConfig?.topK === 'number'
+        ? agent.knowledgeConfig.topK
+        : defaultAgent.knowledgeConfig.topK,
+      maxChars: typeof agent.knowledgeConfig?.maxChars === 'number'
+        ? agent.knowledgeConfig.maxChars
+        : defaultAgent.knowledgeConfig.maxChars,
+    },
+    scheduleConfig: {
+      enabled: Boolean(agent.scheduleConfig?.enabled),
+      days: agent.scheduleConfig?.days && typeof agent.scheduleConfig.days === 'object'
+        ? agent.scheduleConfig.days
+        : defaultAgent.scheduleConfig.days,
+      offHoursMode: agent.scheduleConfig?.offHoursMode === 'message' ||
+        agent.scheduleConfig?.offHoursMode === 'reply'
+          ? agent.scheduleConfig.offHoursMode
+          : 'silent',
+      offHoursMessage: typeof agent.scheduleConfig?.offHoursMessage === 'string'
+        ? agent.scheduleConfig.offHoursMessage
+        : defaultAgent.scheduleConfig.offHoursMessage,
+    },
+    replyMode: agent.replyMode === 'copilot' ? 'copilot' : 'auto',
+    followUpConfig: {
+      enabled: Boolean(agent.followUpConfig?.enabled),
+      steps: Array.isArray(agent.followUpConfig?.steps)
+        ? agent.followUpConfig.steps.map(s => ({
+            delayMinutes: typeof s.delayMinutes === 'number' ? s.delayMinutes : 1,
+            mode: s.mode === 'ai' ? 'ai' : 'template',
+            text: typeof s.text === 'string' ? s.text : '',
+          }))
+        : defaultAgent.followUpConfig.steps,
+    },
   };
 }

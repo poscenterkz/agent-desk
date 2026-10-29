@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import Link from 'next/link';
 import { Badge, Button } from '@/components/ui';
+import { ApiError, api } from '@/lib/api';
 import type { InboundResponse } from '@/lib/types';
 
 export interface LogEntry {
@@ -39,16 +41,69 @@ export function EventLog({ entries, dialogId, notice, onClear }: {
   notice: BufferNotice | null;
   onClear: () => void;
 }) {
+  const [followupBusy, setFollowupBusy] = useState(false);
+  const [followupStatus, setFollowupStatus] = useState<{
+    message: string;
+    isError: boolean;
+  } | null>(null);
+
   function tone(status: string) {
     return statusTones[status] || 'neutral';
+  }
+
+  async function handleRunFollowup() {
+    if (!dialogId || followupBusy) return;
+    setFollowupBusy(true);
+    setFollowupStatus(null);
+    try {
+      await api.runFollowup(dialogId);
+      setFollowupStatus({
+        message: 'Дожим успешно отправлен',
+        isError: false,
+      });
+    } catch (err) {
+      const msg =
+        err instanceof ApiError && err.status === 409
+          ? 'Дожим не запланирован'
+          : err instanceof Error
+          ? err.message
+          : 'Не удалось отправить дожим';
+      setFollowupStatus({ message: msg, isError: true });
+    } finally {
+      setFollowupBusy(false);
+    }
   }
 
   return (
     <section className="flex min-w-0 flex-col gap-[18px] rounded-card border border-border bg-surface p-6">
       {dialogId && (
-        <Link href={`/dashboard/dialogs?id=${encodeURIComponent(dialogId)}`} className="text-sm font-bold text-accent">
-          Открыть диалог в живом чате
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link
+            href={`/dashboard/dialogs?id=${encodeURIComponent(dialogId)}`}
+            className="text-sm font-bold text-accent"
+          >
+            Открыть диалог в живом чате
+          </Link>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={followupBusy}
+            onClick={() => void handleRunFollowup()}
+          >
+            {followupBusy ? 'Отправка…' : 'Отправить дожим сейчас'}
+          </Button>
+        </div>
+      )}
+      {followupStatus && (
+        <p
+          role="status"
+          className={`text-xs ${
+            followupStatus.isError ? 'text-error-ink' : 'text-accent'
+          }`}
+        >
+          {followupStatus.message}
+        </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[17px] font-extrabold">Журнал обработки</h2>

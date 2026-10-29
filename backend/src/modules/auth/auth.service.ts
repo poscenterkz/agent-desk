@@ -44,7 +44,7 @@ export class AuthService {
     });
   }
 
-  private async createRefreshToken(userId: string): Promise<string> {
+  public async createRefreshToken(userId: string): Promise<string> {
     const rawToken = this.generateRandomToken();
     const tokenHash = this.hashToken(rawToken);
     const expiresAt = new Date(Date.now() + REFRESH_TOKEN_MS);
@@ -341,9 +341,11 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException('User not found');
     }
+    const primaryMembership = user.memberships[0];
     return {
       id: user.id,
       email: user.email,
+      currentOrganizationId: primaryMembership?.organizationId ?? null,
       organizations: user.memberships.map((m) => ({
         id: m.organization.id,
         name: m.organization.name,

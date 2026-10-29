@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Badge, StatusDot, buttonClasses } from '@/components/ui';
+import { isCurrentlyWorking } from '@/lib/schedule';
 import type { Agent, WhatsAppConnection, WhatsAppStatus } from '@/lib/types';
 
 const labels: Record<WhatsAppStatus, string> = {
@@ -22,6 +23,10 @@ export function AgentCard({ agent, connection, dialogCount, functionsCount = 0 }
   functionsCount?: number;
 }) {
   const split = agent.splittingConfig;
+  const isOffHours = Boolean(
+    agent.scheduleConfig?.enabled &&
+      !isCurrentlyWorking(agent.scheduleConfig, agent.timezone),
+  );
   return (
     <article className="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface p-5">
       <div className="flex items-start justify-between gap-3">
@@ -30,10 +35,28 @@ export function AgentCard({ agent, connection, dialogCount, functionsCount = 0 }
           <p className="mt-1 break-all font-mono text-xs text-secondary">
             {agent.model} · t={agent.temperature}
           </p>
+          {Boolean(agent.limitsConfig?.dailyTokens) && (
+            <p className="mt-0.5 text-xs text-secondary">
+              Лимит: {agent.limitsConfig.dailyTokens.toLocaleString('ru-RU')} ток./сутки
+            </p>
+          )}
+          {Boolean(agent.knowledgeConfig?.enabled) && (
+            <p className="mt-0.5 text-xs text-secondary">
+              База знаний: {agent.knowledgeConfig.sourceIds.length} источн.
+            </p>
+          )}
         </div>
-        <Badge tone={agent.isActive ? 'accent' : 'neutral'}>
-          {agent.isActive ? 'Активен' : 'Выключен'}
-        </Badge>
+        <div className="flex flex-col items-end gap-1">
+          <Badge tone={agent.isActive ? 'accent' : 'neutral'}>
+            {agent.isActive ? 'Активен' : 'Выключен'}
+          </Badge>
+          {agent.replyMode === 'copilot' && (
+            <Badge tone="info">Копилот</Badge>
+          )}
+          {isOffHours && (
+            <Badge tone="neutral">Вне графика</Badge>
+          )}
+        </div>
       </div>
       <div className="flex min-h-[60px] items-center gap-2.5 rounded-control bg-background px-3 py-2.5">
         {connection ? (

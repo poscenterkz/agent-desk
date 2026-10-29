@@ -64,6 +64,9 @@ model Organization {
   whatsappConnections  WhatsAppConnection[]
   dialogs              Dialog[]
   deduplications       InboundDeduplication[]
+  knowledgeSources     KnowledgeSource[]
+  invitations          Invitation[]
+  campaigns            Campaign[]
 
   @@map("organizations")
 }
@@ -75,8 +78,10 @@ model User {
   createdAt    DateTime             @default(now())
   updatedAt    DateTime             @updatedAt
 
-  memberships   OrganizationMember[]
-  refreshTokens RefreshToken[]
+  memberships        OrganizationMember[]
+  refreshTokens      RefreshToken[]
+  invitationsCreated Invitation[]
+  assignedDialogs    Dialog[]             @relation("DialogAssignee")
 
   @@map("users")
 }
@@ -112,6 +117,12 @@ model Agent {
   keywordConfig   Json?       @default("{\"stopPhrases\": [], \"resumePhrases\": []}")
   timezone        String      @default("Europe/Moscow")
   toolCallsLimit  Int         @default(10)
+  limitsConfig    Json?       @default("{\"dailyTokens\": 0, \"clientDailyTokens\": 0, \"limitMessage\": \"\"}")
+  prompts         Json        @default("[]")
+  knowledgeConfig Json?       @default("{\"enabled\": false, \"sourceIds\": [], \"topK\": 4, \"maxChars\": 3000}")
+  scheduleConfig  Json?       @default("{\"enabled\": false, \"days\": {}, \"offHoursMode\": \"silent\", \"offHoursMessage\": \"\"}")
+  replyMode       String      @default("auto") // 'auto' | 'copilot'
+  followUpConfig  Json?       @default("{\"enabled\": false, \"steps\": []}")
   
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
@@ -120,6 +131,7 @@ model Agent {
   dialogs        Dialog[]
   connections    WhatsAppConnection[]
   functions      AgentFunction[]
+  campaigns      Campaign[]
 
   @@map("agents")
 }
@@ -157,6 +169,14 @@ model Dialog {
   lastOperatorMessageAt DateTime?
   lastError      String?      @db.Text
   lastErrorAt    DateTime?
+  activePromptId String?
+  assigneeId     String?      @db.Uuid
+  aiDraft        String?      @db.Text
+  aiDraftAt      DateTime?
+  aiDraftTokens  Int          @default(0)
+  aiDraftKnowledgeRefs Json?
+  followUpStep   Int          @default(0)
+  followUpAt     DateTime?
   lastMessageAt  DateTime     @default(now())
   variables      Json         @default("{}")
   createdAt      DateTime     @default(now())
@@ -164,6 +184,7 @@ model Dialog {
 
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   agent          Agent        @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  assignee       User?        @relation("DialogAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   messages       Message[]
   outboundJobs   OutboundJob[]
   functionCalls  FunctionCall[]
@@ -182,6 +203,8 @@ model Message {
   content     String           @db.Text
   tokensUsed  Int              @default(0)
   status      MessageStatus    @default(SENT)
+  knowledgeRefs Json?
+  kind        String           @default("normal") // normal | limit | offhours | followup | campaign
   createdAt   DateTime         @default(now())
 
   dialog      Dialog           @relation(fields: [dialogId], references: [id], onDelete: Cascade)
@@ -241,7 +264,8 @@ model AgentFunction {
   parameters      Json           @default("[]")
   responseMode    String         @default("ai") // 'ai' | 'template' | 'silent'
   templateText    String?        @db.Text
-  afterAction     String         @default("continue") // 'continue' | 'pause'
+  afterAction     String         @default("continue") // 'continue' | 'pause' | 'switch_prompt'
+  targetPromptId  String?
   saveToVariables Boolean        @default(true)
   webhook         Json?
   createdAt       DateTime       @default(now())
@@ -270,4 +294,95 @@ model FunctionCall {
 
   @@index([dialogId, createdAt])
   @@map("function_calls")
+}
+
+model KnowledgeSource {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  name           String
+  content        String   @db.Text
+  chunkCount     Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  chunks         KnowledgeChunk[]
+
+  @@index([organizationId])
+  @@map("knowledge_sources")
+}
+
+model KnowledgeChunk {
+  id             String   @id @default(uuid()) @db.Uuid
+  sourceId       String   @db.Uuid
+  organizationId String   @db.Uuid
+  position       Int
+  content        String   @db.Text
+
+  source         KnowledgeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([sourceId, position])
+  @@index([organizationId])
+  @@map("knowledge_chunks")
+}
+
+model Invitation {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  email          String       // lowercase
+  role           String       // ADMIN | OPERATOR
+  tokenHash      String       @unique
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  invitedById    String       @db.Uuid
+  createdAt      DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy      User         @relation(fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, email])
+  @@map("invitations")
+}
+
+model Campaign {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @db.Uuid
+  agentId        String              @db.Uuid
+  name           String
+  template       String              @db.Text
+  status         String              @default("DRAFT") // DRAFT | SCHEDULED | RUNNING | PAUSED | COMPLETED | CANCELLED
+  scheduledAt    DateTime?
+  ratePerMinute  Int                 @default(20)
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agent          Agent               @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  recipients     CampaignRecipient[]
+
+  @@index([organizationId, createdAt])
+  @@map("campaigns")
+}
+
+model CampaignRecipient {
+  id         String    @id @default(uuid()) @db.Uuid
+  campaignId String    @db.Uuid
+  phone      String
+  name       String?
+  variables  Json      @default("{}")
+  status     String    @default("PENDING") // PENDING | SENT | FAILED | SKIPPED | REPLIED
+  error      String?
+  dialogId   String?   @db.Uuid
+  sentAt     DateTime?
+  repliedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  campaign   Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, phone])
+  @@index([campaignId, status])
+  @@map("campaign_recipients")
 }

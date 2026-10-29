@@ -1,21 +1,108 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Button } from '@/components/ui';
+import { Button, Select } from '@/components/ui';
+import { api } from '@/lib/api';
 import { formatDialogTime, pauseExpiry, pauseReasonLabel } from '@/lib/format';
-import type { Dialog } from '@/lib/types';
+import type { Agent, AgentPrompt, Dialog, TeamMember } from '@/lib/types';
 
 export function DialogDetails({
   dialog,
+  agent,
   messageCount,
   autoResumeHours = 0,
   banBusy,
   onToggleBan,
 }: {
   dialog: Dialog;
+  agent?: Agent | null;
   messageCount: number;
   autoResumeHours?: number;
   banBusy: boolean;
   onToggleBan: () => void;
 }) {
+  const [prompts, setPrompts] = useState<AgentPrompt[]>([]);
+  const [savingPrompt, setSavingPrompt] = useState(false);
+  const [promptError, setPromptError] = useState('');
+  const [activePrompt, setActivePrompt] = useState(
+    dialog.activePromptId || 'main',
+  );
+
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+  const [savingAssignee, setSavingAssignee] = useState(false);
+  const [assigneeError, setAssigneeError] = useState('');
+
+  const [, setMinuteTicker] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => setMinuteTicker(t => t + 1), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .teamMembers()
+      .then(members => {
+        if (active) setTeamMembers(members);
+      })
+      .catch(() => {
+        if (active) setTeamMembers([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleAssigneeChange(userId: string) {
+    setSavingAssignee(true);
+    setAssigneeError('');
+    try {
+      await api.updateDialogAssignee(dialog.id, userId || null);
+    } catch (err) {
+      setAssigneeError(
+        err instanceof Error ? err.message : 'Не удалось назначить ответственного',
+      );
+    } finally {
+      setSavingAssignee(false);
+    }
+  }
+
+  useEffect(() => {
+    setActivePrompt(dialog.activePromptId || 'main');
+  }, [dialog.activePromptId]);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .agent(dialog.agentId)
+      .then(a => {
+        if (active) setPrompts(a.prompts || []);
+      })
+      .catch(() => {
+        if (active) setPrompts([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [dialog.agentId]);
+
+  async function handlePromptChange(promptId: string) {
+    setActivePrompt(promptId);
+    setSavingPrompt(true);
+    setPromptError('');
+    try {
+      await api.updateDialogPrompt(dialog.id, promptId);
+    } catch (err) {
+      setPromptError(
+        err instanceof Error ? err.message : 'Не удалось сменить промпт',
+      );
+    } finally {
+      setSavingPrompt(false);
+    }
+  }
+
   const created = new Date(dialog.createdAt).toLocaleString('ru-RU', {
     day: 'numeric',
     month: 'short',
@@ -63,6 +150,89 @@ export function DialogDetails({
             <Link href={`/dashboard/agents/${encodeURIComponent(dialog.agentId)}`} className="text-accent">
               {dialog.agent.name}
             </Link>
+          </dd>
+        </div>
+        <div>
+          <dt id="dialog-prompt-label" className="text-secondary">Промпт</dt>
+          <dd className="mt-1 flex flex-col gap-1">
+            <Select
+              id="dialog-prompt-select"
+              aria-labelledby="dialog-prompt-label"
+              value={
+                prompts.some(p => p.id === activePrompt) ||
+                activePrompt === 'main'
+                  ? activePrompt
+                  : 'main'
+              }
+              disabled={savingPrompt}
+              onChange={e => void handlePromptChange(e.target.value)}
+            >
+              <option value="main">Основной</option>
+              {prompts.map(p => (
+                <option key={p.id} value={p.id}>
+                  {p.name || 'Без названия'}
+                </option>
+              ))}
+            </Select>
+            {savingPrompt && (
+              <span className="text-xs text-secondary">Сохранение…</span>
+            )}
+            {promptError && (
+              <span role="alert" className="text-xs text-error-ink">
+                {promptError}
+              </span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt id="dialog-assignee-label" className="text-secondary">Ответственный</dt>
+          <dd className="mt-1 flex flex-col gap-1">
+            <Select
+              id="dialog-assignee-select"
+              aria-labelledby="dialog-assignee-label"
+              value={dialog.assignee?.id || ''}
+              disabled={savingAssignee}
+              onChange={e => void handleAssigneeChange(e.target.value)}
+            >
+              <option value="">Не назначен</option>
+              {teamMembers.map(m => (
+                <option key={m.userId} value={m.userId}>
+                  {m.email} ({m.role})
+                </option>
+              ))}
+            </Select>
+            {savingAssignee && (
+              <span className="text-xs text-secondary">Сохранение…</span>
+            )}
+            {assigneeError && (
+              <span role="alert" className="text-xs text-error-ink">
+                {assigneeError}
+              </span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-secondary">Дожим</dt>
+          <dd className="font-bold text-xs text-tertiary">
+            {dialog.followUpAt ? (
+              (() => {
+                const totalSteps =
+                  agent?.followUpConfig?.steps?.length || 3;
+                const diffMs =
+                  new Date(dialog.followUpAt).getTime() - Date.now();
+                const min = Math.max(0, Math.round(diffMs / 60000));
+                const timeText =
+                  min < 60
+                    ? `через ${min} мин`
+                    : `через ${Math.round(min / 60)} ч`;
+                return (
+                  `Шаг ${dialog.followUpStep || 1} из ` +
+                  `${totalSteps} ${timeText}`
+                );
+              })()
+            ) : (
+              'Дожимы не запланированы'
+            )}
           </dd>
         </div>
         <div>

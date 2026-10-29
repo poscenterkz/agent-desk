@@ -55,28 +55,59 @@ docker-compose.yml, .env.example
 6. Сбои LLM: фрагменты возвращаются в буфер, 3 попытки с экспоненциальной задержкой; после исчерпания
    в диалог пишется `lastError`. Лимит параллельных вызовов LLM на организацию — с переносом без траты попытки.
 
-Модели БД (`backend/prisma/schema.prisma`): `Organization`, `User`, `OrganizationMember`, `Agent`,
-`WhatsAppConnection`, `Dialog`, `Message`, `InboundDeduplication`, `OutboundJob`.
+Модели БД (`backend/prisma/schema.prisma`): `Organization`, `User`, `OrganizationMember`, `RefreshToken`, `Agent`, `AgentFunction`, `FunctionCall`, `KnowledgeSource`, `KnowledgeChunk`, `WhatsAppConnection`, `Dialog`, `Message`, `InboundDeduplication`, `OutboundJob`, `Invitation`, `Campaign`, `CampaignRecipient`.
 
 ### API
 
 | Метод | Путь | Назначение |
 | --- | --- | --- |
 | POST | `/api/auth/register` | регистрация + создание организации |
-| POST | `/api/auth/login` | вход, возвращает JWT |
+| POST | `/api/auth/login` | вход, возвращает JWT и выставляет refresh token cookie |
+| POST | `/api/auth/refresh` | ротация refresh токена (HttpOnly cookie) |
+| POST | `/api/auth/logout` | отзыв refresh токена и очистка cookie |
 | GET | `/api/auth/me` | профиль и организации |
+| GET, POST | `/api/team/members` | список участников организации |
+| PATCH, DELETE | `/api/team/members/:id` | смена роли участника (OWNER) / удаление из команды (OWNER, ADMIN) |
+| GET, POST | `/api/team/invitations` | список активных приглашений / создание ссылки-приглашения (OWNER, ADMIN) |
+| DELETE | `/api/team/invitations/:id` | отзыв приглашения (OWNER, ADMIN) |
+| GET | `/api/invitations/:token` | публичная информация о приглашении (без авторизации) |
+| POST | `/api/invitations/:token/accept` | принятие приглашения с созданием пароля (без авторизации) |
 | GET, POST | `/api/agents` | список / создание агентов |
-| GET, PATCH, DELETE | `/api/agents/:id` | агент (PATCH — частичный) |
+| GET, PATCH, DELETE | `/api/agents/:id` | агент (PATCH — частичный, включая `scheduleConfig`, `replyMode`, `followUpConfig`) |
+| GET | `/api/agents/:id/usage` | суточный расход токенов и статус лимитов агента |
+| GET, POST | `/api/agents/:agentId/functions` | список / создание функций агента (tool calling) |
+| PATCH, DELETE | `/api/agents/:agentId/functions/:id` | редактирование / удаление функции агента |
 | POST | `/api/agents/:id/whatsapp/connect` | подключение, QR |
 | GET | `/api/agents/:id/whatsapp/status` | статус подключения |
 | POST | `/api/agents/:id/whatsapp/disconnect` | отключение |
 | POST | `/api/agents/:id/whatsapp/mock-scan` | имитация сканирования QR (только mock) |
-| GET | `/api/dialogs?agentId=` | список диалогов |
-| GET, POST | `/api/dialogs/:id/messages` | история / сообщение оператора (502 при сбое доставки) |
+| GET | `/api/dialogs` | список диалогов с фильтрами (`agentId`, `status`, `assigneeId`, `before`), поиском `q` |
+| GET | `/api/dialogs/counts` | счётчики диалогов (`all`, `active`, `paused`, `banned`, `error`, `unassigned`) |
+| POST | `/api/dialogs/bulk` | групповые действия (`pause`, `resume`, `ban`, `unban`, `clear_error`, `assign`) |
+| GET, POST | `/api/dialogs/:id/messages` | история / сообщение оператора (`fromDraft: true` списывает токены черновика) |
 | PATCH | `/api/dialogs/:id/pause` | поставить или снять паузу |
+| PATCH | `/api/dialogs/:id/ban` | заблокировать или разблокировать клиента |
+| PATCH | `/api/dialogs/:id/prompt` | переключение активного промпта диалога (мультипромпты) |
+| PATCH | `/api/dialogs/:id/assignee` | назначение или снятие оператора с диалога |
+| POST | `/api/dialogs/:id/draft/regenerate` | ручной пересчёт черновика ответа ИИ (Копилот) |
+| DELETE | `/api/dialogs/:id/draft` | отклонение и удаление черновика ответа ИИ |
+| GET, POST | `/api/knowledge` | список источников знаний организации / создание источника с чанкованием |
+| GET, PATCH, DELETE | `/api/knowledge/:id` | просмотр, обновление (с перенарезкой) и удаление источника |
+| GET | `/api/knowledge/:id/chunks` | упорядоченный список фрагментов источника |
+| POST | `/api/knowledge/search` | полнотекстовый поиск по базе знаний (`ts_rank_cd`) |
+| GET, POST | `/api/campaigns` | список рассылок со статистикой / создание рассылки (DRAFT) |
+| GET, PATCH, DELETE | `/api/campaigns/:id` | просмотр рассылки / редактирование в DRAFT / удаление |
+| GET, POST, DELETE | `/api/campaigns/:id/recipients` | пагинация получателей / импорт CSV (до 5000 строк) / очистка |
+| POST | `/api/campaigns/:id/preview` | предпросмотр подстановки шаблона на первых 3 получателях |
+| POST | `/api/campaigns/:id/start` | запуск рассылки немедленно или отложенно (`scheduledAt`) |
+| POST | `/api/campaigns/:id/pause` | приостановка рассылки (PAUSED) |
+| POST | `/api/campaigns/:id/resume` | возобновление рассылки (RUNNING) |
+| POST | `/api/campaigns/:id/cancel` | отмена рассылки (CANCELLED, остаток SKIPPED) |
+| GET | `/api/analytics/summary` | аналитика, сводка и временные ряды за период |
 | POST | `/api/mock/inbound-message` | входящее «от клиента» для симулятора (только mock) |
+| POST | `/api/mock/dialogs/:id/run-followup` | принудительный запуск шага дожима для тестов и отладки |
 
-Все маршруты, кроме регистрации и входа, требуют `Authorization: Bearer <token>`.
+Все маршруты, кроме регистрации, входа и refresh, требуют `Authorization: Bearer <token>`.
 
 ## Кабинет (frontend)
 
@@ -100,12 +131,18 @@ cd frontend && npm install && npx next dev -p 3002                      # http:/
 Без ключей OpenAI и реального WhatsApp всё работает на mock-провайдерах: создайте агента, нажмите
 «Симулировать сканирование», затем отправляйте сообщения из симулятора.
 
-Тесты бэкенда: `cd backend && npx jest` (оркестратор, буфер, лок, паузы, повторы, WhatsApp-статус).
+Тесты бэкенда: `cd backend && npx jest` (оркестратор, буфер, лок, паузы, повторы, лимиты, мультипромпты, RAG, инбокс, аналитика, команда, расписание, дожимы, рассылки).
 
 ## Статус и ограничения
 
-- Готово: ядро оркестратора, кабинет из 5 экранов, mock-провайдеры, Dockerfile'ы и docker-compose.
-- Нет обновления токена: сессия живёт 15 минут (`JWT_EXPIRES_IN`).
-- Не решено: отвечать ли ИИ на сообщения, пришедшие во время паузы, после её снятия.
-- Не сделано: реальные WABA/Gupshup/Wazzup, OpenRouter, голос (ElevenLabs), база знаний, тарифы и биллинг
-  из исходного NextBot — см. `docs/reverse-engineering/nextbot/02-feature-inventory.md` и `07-mvp-specification.md`.
+- **Готово:** ядро оркестратора, кабинет из 5 экранов, mock-провайдеры, Dockerfile'ы и docker-compose.
+- **Авторизация:** JWT сессия (15 мин) + ротация Refresh-токенов в защищённой cookie с детектированием повторного использования.
+- **Лимиты расходов (Этап 8):** суточные лимиты токенов агента (`dailyTokens`) и клиента (`clientDailyTokens`). Мягкие лимиты: текущая генерация завершается, последующие блокируются с отправкой настраиваемого уведомления (`limitMessage`) без сжигания токенов LLM. Календарные сутки считаются в часовом поясе агента (`localDayStart`).
+- **Мультипромпты (Этап 9):** поддержка набора именованных промптов агента, ручное переключение оператором (`PATCH /api/dialogs/:id/prompt`) и автоматическое переключение через функции (`afterAction: 'switch_prompt'`). Удаление промпта, используемого в диалогах, защищено 409 Conflict.
+- **База знаний / RAG (Этап 10):** детерминированная нарезка markdown/текста (до 200 000 символов) на смысловые фрагменты (по заголовкам и абзацам) с перекрытием. Полнотекстовый поиск PostgreSQL (`ts_rank_cd`), без векторов и внешних векторных БД на этапе MVP. Автоматическая инъекция релевантных фрагментов в системный контекст модели и сохранение ссылок на источники в `knowledgeRefs` исходящих сообщений.
+- **Инбокс (Этап 11):** фильтрация по статусам (`all`, `active`, `paused`, `banned`, `error`, `unassigned`), фильтрация по назначенному оператору (`assigneeId`), поиск по тексту сообщений и реквизитам с формированием сниппета совпадения (`matchedMessage`), счётчики диалогов (`/api/dialogs/counts`) и атомарные пакетные действия (`/api/dialogs/bulk`).
+- **Команда и права (Этап 12):** роли `OWNER`, `ADMIN`, `OPERATOR`. Матрица прав: OWNER управляет организацией, ролями участников и передачей владения; ADMIN управляет агентами, базой знаний, кампаниями и приглашениями; OPERATOR работает только с диалогами и просмотром. Инвариант: 1 пользователь = 1 организация на этапе MVP. Приглашения формируют защищённую ссылку (токен действителен 7 дней), отправка писем по email не производится (ссылка копируется вручную). Назначение ответственного оператора на диалог (`assigneeId`) с возможностью пакетного назначения через `/api/dialogs/bulk`.
+- **Рабочее время и Копилот (Этап 13):** график работы агента по дням недели в его часовом поясе. Режимы нерабочего времени: `silent` (молчать), `message` (отправка автоответа не чаще 1 раза в 12 часов), `reply` (обычный ответ ИИ). Режим ответа агента (`replyMode`): `auto` (полный автопилот) или `copilot` (ИИ не отправляет сообщение клиенту, а готовит черновик `aiDraft` в диалоге; оператор может отправить черновик, отредактировать или отклонить; токены списываются только при фактической отправке сообщения оператором с флагом `fromDraft: true`; функции агента вызываются в процессе генерации черновика).
+- **Дожимы / Follow-up (Этап 14):** цепочка автоматических напоминаний клиенту при отсутствии ответа (до 5 шагов, шаг `delayHours`, `prompt` или `message`). Автоматическая отмена очереди дожимов при входящем сообщении от клиента, ответе оператора, паузе или блокировке. Если срок дожима выпадает на нерабочие часы агента — отправка переносится на ближайшее начало рабочего интервала. Лимит дожимов в календарные сутки (`followUpDailyLimit`).
+- **Рассылки / Campaigns (Этап 15):** импорт базы контактов из CSV (разделители `,` и `;`, RFC 4180 кавычки, BOM, нормализация телефонов `8...` → `7...`, произвольные переменные колонок). Шаблонизация `{{variable}}` с безопасным пропуском (`SKIPPED`) при отсутствии значений. Равномерная отправка сообщений через очередь BullMQ с контролем темпа (`ratePerMinute`, по умолчанию 20/мин). Автоматическая фиксация ответа клиента (`REPLIED`) в окне 72 часов с момента отправки рассылки.
+- **Не сделано:** реальные WABA/Gupshup/Wazzup, OpenRouter, голос (ElevenLabs), тарифы и биллинг из исходного NextBot — см. `docs/reverse-engineering/nextbot/02-feature-inventory.md` и `07-mvp-specification.md`.

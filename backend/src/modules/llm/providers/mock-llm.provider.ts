@@ -94,7 +94,12 @@ export class MockLlmProvider implements ILlmProvider {
     const lower = lastUserMessage.toLowerCase();
     let replyText: string;
 
-    if (lower.includes('привет') || lower.includes('здравствуй') || lower.includes('добрый')) {
+    const systemMsg = messages.find((m) => m.role === 'system')?.content || '';
+    if (systemMsg.includes('## Сведения из базы знаний')) {
+      const match = systemMsg.match(/\[1\][^\n]*\n([\s\S]*?)(?:\n\n\[2\]|$)/);
+      const chunk1 = match ? match[1].trim() : '';
+      replyText = `По базе знаний: ${chunk1.slice(0, 200)}`;
+    } else if (lower.includes('привет') || lower.includes('здравствуй') || lower.includes('добрый')) {
       replyText = 'Здравствуйте! Рад приветствовать вас. Чем могу помочь по нашим услугам?';
     } else if (lower.includes('цена') || lower.includes('стоимость') || lower.includes('тариф')) {
       replyText =

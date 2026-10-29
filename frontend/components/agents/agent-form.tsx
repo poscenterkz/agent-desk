@@ -14,10 +14,18 @@ import {
   Textarea,
   buttonClasses,
 } from '@/components/ui';
+import { AgentLimitsSection } from './agent-limits-section';
+import { AgentPromptsSection } from './agent-prompts-section';
+import { AgentKnowledgeSection } from './agent-knowledge-section';
+import { AgentScheduleSection } from './agent-schedule-section';
+import { AgentReplyModeSection } from './agent-reply-mode-section';
+import { AgentFollowupsSection } from './agent-followups-section';
 import { WhatsAppPanel } from './whatsapp-panel';
 import { defaultAgent, normalizeAgent } from '@/lib/agent';
 import { api } from '@/lib/api';
-import type { AgentInput } from '@/lib/types';
+import { useCurrentRole } from '@/lib/hooks/use-current-role';
+import { validateIntervals } from '@/lib/schedule';
+import type { AgentInput, DayOfWeek } from '@/lib/types';
 
 const variables = ['client_name', 'client_phone', 'current_date', 'current_time'];
 const delayModes = [
@@ -51,8 +59,19 @@ type ErrorField =
   | 'delayRange'
   | 'resume'
   | 'delimiter'
-  | 'toolCallsLimit';
-type Errors = Partial<Record<ErrorField, string>>;
+  | 'toolCallsLimit'
+  | 'dailyTokens'
+  | 'clientDailyTokens'
+  | 'limitMessage'
+  | 'knowledge'
+  | 'knowledgeTopK'
+  | 'knowledgeMaxChars'
+  | 'offHoursMessage'
+  | 'schedule'
+  | 'followUps';
+type Errors = Partial<Record<ErrorField, string>> & {
+  prompts?: Record<string, { name?: string; content?: string }>;
+};
 const labelClass = 'flex min-w-0 flex-col gap-1.5 text-[13px] font-semibold text-tertiary';
 const hintClass = 'text-xs font-normal leading-relaxed text-secondary';
 const headingClass = 'text-[17px] font-extrabold';
@@ -103,6 +122,113 @@ function validate(agent: AgentInput): Errors {
   if (!Number.isInteger(toolLimit) || toolLimit < 1 || toolLimit > 30) {
     errors.toolCallsLimit = 'Введите целое число от 1 до 30';
   }
+  const limits = agent.limitsConfig;
+  if (
+    !Number.isInteger(limits.dailyTokens) ||
+    limits.dailyTokens < 0 ||
+    limits.dailyTokens > 100_000_000
+  ) {
+    errors.dailyTokens = 'Введите целое число от 0 до 100 000 000';
+  }
+  if (
+    !Number.isInteger(limits.clientDailyTokens) ||
+    limits.clientDailyTokens < 0 ||
+    limits.clientDailyTokens > 10_000_000
+  ) {
+    errors.clientDailyTokens = 'Введите целое число от 0 до 10 000 000';
+  }
+  if (limits.limitMessage.length > 500) {
+    errors.limitMessage = 'Не более 500 символов';
+  }
+  const knowledge = agent.knowledgeConfig;
+  if (knowledge.enabled) {
+    if (knowledge.sourceIds.length === 0) {
+      errors.knowledge = 'Выберите хотя бы один источник знаний';
+    }
+    if (
+      !Number.isInteger(knowledge.topK) ||
+      knowledge.topK < 1 ||
+      knowledge.topK > 10
+    ) {
+      errors.knowledgeTopK = 'Введите целое число от 1 до 10';
+    }
+    if (
+      !Number.isInteger(knowledge.maxChars) ||
+      knowledge.maxChars < 500 ||
+      knowledge.maxChars > 8000
+    ) {
+      errors.knowledgeMaxChars = 'Введите целое число от 500 до 8000';
+    }
+  }
+  const promptErrors: Record<string, { name?: string; content?: string }> = {};
+  const seenNames = new Set<string>();
+  seenNames.add('основной');
+  seenNames.add('main');
+
+  agent.prompts.forEach((p, idx) => {
+    const pErr: { name?: string; content?: string } = {};
+    const trimmedName = p.name.trim();
+    if (!trimmedName) {
+      pErr.name = 'Введите название промпта';
+    } else if (trimmedName.length > 60) {
+      pErr.name = 'Не более 60 символов';
+    } else if (seenNames.has(trimmedName.toLowerCase())) {
+      pErr.name = 'Название должно быть уникальным';
+    } else {
+      seenNames.add(trimmedName.toLowerCase());
+    }
+
+    if (!p.content.trim()) {
+      pErr.content = 'Введите текст промпта';
+    } else if (p.content.length > 16000) {
+      pErr.content = 'Не более 16 000 символов';
+    }
+
+    if (pErr.name || pErr.content) {
+      promptErrors[p.id] = pErr;
+    }
+  });
+
+  if (Object.keys(promptErrors).length > 0) {
+    errors.prompts = promptErrors;
+  }
+  if (agent.scheduleConfig.enabled) {
+    if (
+      agent.scheduleConfig.offHoursMode === 'message' &&
+      !agent.scheduleConfig.offHoursMessage.trim()
+    ) {
+      errors.offHoursMessage = 'Введите сообщение для нерабочего времени';
+    }
+    if (agent.scheduleConfig.offHoursMessage.length > 500) {
+      errors.offHoursMessage = 'Не более 500 символов';
+    }
+    for (const day of Object.keys(agent.scheduleConfig.days) as DayOfWeek[]) {
+      const dayIntervals = agent.scheduleConfig.days[day];
+      if (dayIntervals && dayIntervals.length > 0) {
+        const err = validateIntervals(dayIntervals);
+        if (err) {
+          errors.schedule = err;
+          break;
+        }
+      }
+    }
+  }
+  if (agent.followUpConfig.enabled) {
+    if (agent.followUpConfig.steps.length === 0) {
+      errors.followUps = 'Добавьте хотя бы один шаг дожима';
+    }
+    for (const step of agent.followUpConfig.steps) {
+      if (!step.text.trim()) {
+        errors.followUps = 'Заполните текст для всех шагов дожима';
+        break;
+      }
+      if (step.delayMinutes < 1 || step.delayMinutes > 10080) {
+        errors.followUps =
+          'Задержка дожима должна быть от 1 минуты до 7 дней';
+        break;
+      }
+    }
+  }
   return errors;
 }
 
@@ -112,6 +238,7 @@ function FieldError({ text }: { text?: string }) {
 
 export function AgentForm({ agentId }: { agentId?: string }) {
   const router = useRouter();
+  const { isOperator } = useCurrentRole();
   const [agent, setAgent] = useState<AgentInput>(defaultAgent);
   const [initial, setInitial] = useState<AgentInput>(defaultAgent);
   const [loading, setLoading] = useState(Boolean(agentId));
@@ -119,6 +246,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [error, setError] = useState('');
   const [errors, setErrors] = useState<Errors>({});
+  const [activePromptTab, setActivePromptTab] = useState<string>('main');
   const [loadError, setLoadError] = useState('');
   const [revision, setRevision] = useState(0);
   const [functionsCount, setFunctionsCount] = useState(0);
@@ -212,7 +340,20 @@ export function AgentForm({ agentId }: { agentId?: string }) {
     event.preventDefault();
     const validation = validate(agent);
     setErrors(validation);
-    if (Object.keys(validation).length) return;
+    if (Object.keys(validation).length) {
+      if (validation.systemPrompt) {
+        setActivePromptTab('main');
+      } else if (validation.prompts) {
+        const firstErrorId = Object.keys(validation.prompts)[0];
+        if (firstErrorId) setActivePromptTab(firstErrorId);
+      }
+      requestAnimationFrame(() => {
+        document
+          .querySelector('form .text-error-ink:not(button)')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -266,14 +407,16 @@ export function AgentForm({ agentId }: { agentId?: string }) {
           <div className="flex flex-wrap gap-2">
             {agentId && (
               <>
-                <Button
-                  type="button"
-                  variant="danger"
-                  disabled={saving}
-                  onClick={() => setDeleteConfirmOpen(true)}
-                >
-                  Удалить
-                </Button>
+                {!isOperator && (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    disabled={saving}
+                    onClick={() => setDeleteConfirmOpen(true)}
+                  >
+                    Удалить
+                  </Button>
+                )}
                 <Link
                   href={`/dashboard/agents/${encodeURIComponent(agentId)}/functions`}
                   className={buttonClasses('ghost')}
@@ -288,12 +431,20 @@ export function AgentForm({ agentId }: { agentId?: string }) {
                 </Link>
               </>
             )}
-            <Button type="submit" disabled={!dirty || saving}>
-              {saving ? 'Сохранение…' : 'Сохранить'}
-            </Button>
+            {!isOperator && (
+              <Button type="submit" disabled={!dirty || saving}>
+                {saving ? 'Сохранение…' : 'Сохранить'}
+              </Button>
+            )}
           </div>
         </header>
+        {isOperator && (
+          <div className="rounded-control bg-info px-4 py-3 text-sm font-medium text-info-ink">
+            Только просмотр — изменять агентов могут администраторы
+          </div>
+        )}
         {error && <div role="alert" className="rounded-control bg-error p-3 text-sm text-error-dark">{error}</div>}
+        <fieldset disabled={isOperator} className="contents min-w-0">
         <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-5">
             <Card className="flex flex-col gap-[18px]">
@@ -314,32 +465,46 @@ export function AgentForm({ agentId }: { agentId?: string }) {
                 </div>
               </div>
             </Card>
-            <Card className="flex flex-col gap-[18px]">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className={headingClass}>Системный промпт</h2>
-                <span className={hintClass}>{agent.systemPrompt.length} / 16 000 символов</span>
-              </div>
-              <label className={labelClass}>
-                <span className="sr-only">Текст системного промпта</span>
-                <Textarea ref={promptRef} rows={10} value={agent.systemPrompt}
-                  aria-invalid={Boolean(errors.systemPrompt)}
-                  onChange={e => setAgent({ ...agent, systemPrompt: e.target.value })} />
-                <FieldError text={errors.systemPrompt} />
-              </label>
-              <div className="flex flex-col gap-2">
-                <span className="text-[13px] font-semibold text-tertiary">
-                  Переменные — нажмите, чтобы вставить
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {variables.map(variable => (
-                    <button key={variable} type="button" onClick={() => insertVariable(variable)}
-                      className={chipClass}>
-                      {`{{${variable}}}`}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </Card>
+            <AgentPromptsSection
+              systemPrompt={agent.systemPrompt}
+              prompts={agent.prompts}
+              onSystemPromptChange={systemPrompt =>
+                setAgent(current => ({ ...current, systemPrompt }))
+              }
+              onPromptsChange={prompts =>
+                setAgent(current => ({ ...current, prompts }))
+              }
+              activeTabId={activePromptTab}
+              onActiveTabChange={setActivePromptTab}
+              errors={{
+                systemPrompt: errors.systemPrompt,
+                prompts: errors.prompts,
+              }}
+            />
+            <AgentReplyModeSection
+              value={agent.replyMode}
+              onChange={replyMode =>
+                setAgent(current => ({ ...current, replyMode }))
+              }
+              disabled={isOperator}
+            />
+            <AgentScheduleSection
+              value={agent.scheduleConfig}
+              onChange={scheduleConfig =>
+                setAgent(current => ({ ...current, scheduleConfig }))
+              }
+              timezone={agent.timezone}
+              disabled={isOperator}
+            />
+            <AgentFollowupsSection
+              value={agent.followUpConfig}
+              onChange={followUpConfig =>
+                setAgent(current => ({ ...current, followUpConfig }))
+              }
+              isCopilot={agent.replyMode === 'copilot'}
+              disabled={isOperator}
+              error={errors.followUps}
+            />
             <Card className="flex flex-col gap-[18px]">
               <h2 className={headingClass}>Модель</h2>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -396,6 +561,21 @@ export function AgentForm({ agentId }: { agentId?: string }) {
                 <FieldError text={errors.toolCallsLimit} />
               </label>
             </Card>
+            <AgentLimitsSection
+              value={agent.limitsConfig}
+              onChange={limitsConfig =>
+                setAgent(current => ({ ...current, limitsConfig }))
+              }
+              agentId={agentId}
+              errors={errors}
+            />
+            <AgentKnowledgeSection
+              value={agent.knowledgeConfig}
+              onChange={knowledgeConfig =>
+                setAgent(current => ({ ...current, knowledgeConfig }))
+              }
+              errors={errors}
+            />
             <Card className="flex flex-col gap-[18px]">
               <h2 className={headingClass}>Буфер входящих сообщений</h2>
               <p className="text-[13px] leading-relaxed text-secondary">
@@ -676,8 +856,9 @@ export function AgentForm({ agentId }: { agentId?: string }) {
               </label>
             </Card>
           </div>
-          <WhatsAppPanel agentId={agentId} />
+          <WhatsAppPanel agentId={agentId} readOnly={isOperator} />
         </div>
+        </fieldset>
       </form>
       <ConfirmDialog
         open={deleteConfirmOpen}

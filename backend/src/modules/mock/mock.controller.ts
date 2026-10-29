@@ -2,10 +2,12 @@ import {
   Controller,
   Post,
   Body,
+  Param,
   HttpCode,
   HttpStatus,
   UseGuards,
   NotFoundException,
+  ConflictException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
@@ -77,5 +79,30 @@ export class MockController {
       text: body.text,
       externalMessageId,
     });
+  }
+
+  @Post('dialogs/:id/run-followup')
+  @HttpCode(HttpStatus.OK)
+  async runFollowup(
+    @CurrentOrgId() orgId: string,
+    @Param('id') dialogId: string,
+  ) {
+    const provider = this.configService.get<string>('WHATSAPP_PROVIDER', 'mock').toLowerCase();
+    if (provider !== 'mock') {
+      throw new NotFoundException('Mock WhatsApp provider is not enabled');
+    }
+
+    const dialog = await this.prisma.dialog.findFirst({
+      where: { id: dialogId, organizationId: orgId },
+    });
+    if (!dialog) {
+      throw new NotFoundException(`Диалог ${dialogId} не найден`);
+    }
+    if (!dialog.followUpAt) {
+      throw new ConflictException('Дожим не запланирован');
+    }
+
+    await this.orchestrator.executeFollowUpStep(dialogId);
+    return { status: 'OK', dialogId };
   }
 }

@@ -1,16 +1,149 @@
 export type WhatsAppStatus = 'CONNECTED' | 'QR_READY' | 'DISCONNECTED' | 'BLOCKED';
 export type PauseReason = 'OPERATOR_INTERVENTION' | 'MANUAL_OPERATOR' | 'STOP_PHRASE' | 'FUNCTION' | null;
 export type MessageStatus = 'PENDING' | 'SENT' | 'FAILED';
+export type TeamRole = 'OWNER' | 'ADMIN' | 'OPERATOR';
 
 export interface User {
   id: string;
   email: string;
-  organizations: { id: string; name: string; role: string }[];
+  organizations: { id: string; name: string; role: TeamRole }[];
+  currentOrganizationId?: string;
 }
 
 export interface AuthResponse {
   accessToken: string;
   user: { id: string; email: string; organizationId: string; organizationRole: string };
+}
+
+export interface TeamMember {
+  userId: string;
+  email: string;
+  role: TeamRole;
+  joinedAt: string;
+  isMe: boolean;
+}
+
+export interface TeamInvitation {
+  id: string;
+  email: string;
+  role: 'ADMIN' | 'OPERATOR';
+  expiresAt: string;
+  createdAt: string;
+  invitedByEmail: string;
+}
+
+export interface PublicInvitation {
+  organizationName: string;
+  email: string;
+  role: 'ADMIN' | 'OPERATOR';
+  expiresAt: string;
+  status: 'pending' | 'expired' | 'accepted' | 'revoked';
+  userExists: boolean;
+}
+
+export interface DialogAssignee {
+  id: string;
+  email: string;
+}
+
+export type DayOfWeek = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+export interface TimeInterval {
+  from: string;
+  to: string;
+}
+
+export type OffHoursMode = 'silent' | 'message' | 'reply';
+
+export interface AgentScheduleConfig {
+  enabled: boolean;
+  days: Partial<Record<DayOfWeek, TimeInterval[]>>;
+  offHoursMode: OffHoursMode;
+  offHoursMessage: string;
+}
+
+export type AgentReplyMode = 'auto' | 'copilot';
+
+export interface FollowUpStep {
+  delayMinutes: number;
+  mode: 'ai' | 'template';
+  text: string;
+}
+
+export interface AgentFollowUpConfig {
+  enabled: boolean;
+  steps: FollowUpStep[];
+}
+
+export type MessageKind =
+  | 'normal'
+  | 'limit'
+  | 'offhours'
+  | 'followup'
+  | 'campaign';
+
+export interface AgentPrompt {
+  id: string;
+  name: string;
+  content: string;
+}
+
+export interface AgentLimitsConfig {
+  dailyTokens: number;
+  clientDailyTokens: number;
+  limitMessage: string;
+}
+
+export interface AgentUsage {
+  date: string;
+  timezone: string;
+  tokensToday: number;
+  dailyTokens: number;
+  clientDailyTokens: number;
+  clientsAtLimit: number;
+}
+
+export interface AgentKnowledgeConfig {
+  enabled: boolean;
+  sourceIds: string[];
+  topK: number;
+  maxChars: number;
+}
+
+export interface KnowledgeRef {
+  sourceId: string;
+  sourceName: string;
+  chunkId: string;
+  position: number;
+}
+
+export interface KnowledgeSourceSummary {
+  id: string;
+  name: string;
+  chunkCount: number;
+  charCount: number;
+  agentCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface KnowledgeSource extends KnowledgeSourceSummary {
+  content: string;
+}
+
+export interface KnowledgeChunk {
+  id: string;
+  position: number;
+  content: string;
+}
+
+export interface KnowledgeSearchResult {
+  chunkId: string;
+  sourceId: string;
+  sourceName: string;
+  position: number;
+  content: string;
+  rank: number;
 }
 
 export interface AgentInput {
@@ -39,6 +172,12 @@ export interface AgentInput {
   keywordConfig: { stopPhrases: string[]; resumePhrases: string[] };
   timezone: string;
   toolCallsLimit?: number;
+  limitsConfig: AgentLimitsConfig;
+  prompts: AgentPrompt[];
+  knowledgeConfig: AgentKnowledgeConfig;
+  scheduleConfig: AgentScheduleConfig;
+  replyMode: AgentReplyMode;
+  followUpConfig: AgentFollowUpConfig;
 }
 
 export interface FunctionParameter {
@@ -54,7 +193,7 @@ export interface FunctionWebhook {
 }
 
 export type FunctionResponseMode = 'ai' | 'template' | 'silent';
-export type FunctionAfterAction = 'continue' | 'pause';
+export type FunctionAfterAction = 'continue' | 'pause' | 'switch_prompt';
 
 export interface AgentFunction {
   id: string;
@@ -66,6 +205,7 @@ export interface AgentFunction {
   responseMode: FunctionResponseMode;
   templateText: string | null;
   afterAction: FunctionAfterAction;
+  targetPromptId?: string | null;
   saveToVariables: boolean;
   webhook: FunctionWebhook | null;
   createdAt: string;
@@ -112,6 +252,48 @@ export interface Message {
   createdAt: string;
   status: MessageStatus;
   tokensUsed?: number;
+  knowledgeRefs?: KnowledgeRef[] | null;
+  kind?: MessageKind;
+}
+
+export type DialogStatus =
+  | 'all'
+  | 'active'
+  | 'paused'
+  | 'banned'
+  | 'error'
+  | 'draft';
+
+export interface DialogCounts {
+  all: number;
+  active: number;
+  paused: number;
+  banned: number;
+  error: number;
+  mine: number;
+  draft: number;
+}
+
+export type DialogBulkAction =
+  | 'pause'
+  | 'resume'
+  | 'ban'
+  | 'unban'
+  | 'clear_error'
+  | 'assign';
+
+export interface DialogBulkResult {
+  updated: number;
+  skipped: number;
+}
+
+export interface DialogsQueryParams {
+  agentId?: string;
+  status?: DialogStatus;
+  assignee?: 'me' | 'none' | string;
+  q?: string;
+  limit?: number;
+  before?: string;
 }
 
 export interface Dialog {
@@ -127,6 +309,13 @@ export interface Dialog {
   lastErrorAt: string | null;
   lastMessageAt: string | null;
   variables?: Record<string, string | number | boolean>;
+  activePromptId?: string | null;
+  matchedMessage?: { id: string; content: string; createdAt: string } | null;
+  assignee?: DialogAssignee | null;
+  aiDraft?: string | null;
+  aiDraftAt?: string | null;
+  followUpStep?: number;
+  followUpAt?: string | null;
   createdAt: string;
   agent: { id: string; name: string };
   messages: Message[];
@@ -223,4 +412,69 @@ export interface AnalyticsParams {
   to?: string;
   agentId?: string;
   tz?: string;
+}
+
+export type CampaignStatus =
+  | 'DRAFT'
+  | 'SCHEDULED'
+  | 'RUNNING'
+  | 'PAUSED'
+  | 'COMPLETED'
+  | 'CANCELLED';
+
+export type CampaignRecipientStatus =
+  | 'PENDING'
+  | 'SENT'
+  | 'FAILED'
+  | 'SKIPPED'
+  | 'REPLIED';
+
+export interface CampaignStats {
+  total: number;
+  pending: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+  replied: number;
+}
+
+export interface CampaignSummary {
+  id: string;
+  name: string;
+  agent: { id: string; name: string };
+  status: CampaignStatus;
+  scheduledAt: string | null;
+  ratePerMinute: number;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  stats: CampaignStats;
+}
+
+export interface Campaign extends CampaignSummary {
+  template: string;
+}
+
+export interface CampaignRecipient {
+  id: string;
+  phone: string;
+  name: string;
+  status: CampaignRecipientStatus;
+  error?: string | null;
+  sentAt?: string | null;
+  repliedAt?: string | null;
+  dialogId?: string | null;
+}
+
+export interface CampaignImportResult {
+  added: number;
+  duplicates: number;
+  invalid: { row: number; reason: string }[];
+}
+
+export interface CampaignPreviewItem {
+  phone: string;
+  name: string;
+  text: string;
+  error?: string;
 }
