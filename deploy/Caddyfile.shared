@@ -1,0 +1,17 @@
+# BEGIN AGENT DESK
+# Site block for a shared Caddy (see deploy/shared-proxy.override.yml).
+# Replace the hostname with the real domain once its A record points here.
+agentdesk.194-238-42-177.sslip.io {
+    encode gzip
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
+    handle /api* {
+        reverse_proxy agentdesk-backend:4000
+    }
+    handle {
+        reverse_proxy agentdesk-frontend:3000
+    }
+}
+# END AGENT DESK

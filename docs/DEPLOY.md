@@ -138,6 +138,25 @@ content-type: application/json; charset=utf-8
 
 ---
 
+### Вариант: на сервере уже есть общий Caddy
+
+Если порты 80/443 занимает Caddy другого проекта, свой Caddy не запускайте:
+
+1. Узнайте сеть общего Caddy: `docker network ls` → укажите её в `.env` как `EDGE_NETWORK`.
+2. Запускайте стек с override-файлом (он отключает наш Caddy, ограничивает память и подключает бэкенд и фронтенд к сети прокси под именами `agentdesk-backend` и `agentdesk-frontend`):
+   ```bash
+   docker compose -f docker-compose.prod.yml -f deploy/shared-proxy.override.yml up -d --build
+   ```
+3. Сделайте копию общего Caddyfile, допишите в конец блок из `deploy/Caddyfile.shared` (с вашим доменом) и перезагрузите конфиг без остановки:
+   ```bash
+   docker exec <caddy-контейнер> caddy validate --config /etc/caddy/Caddyfile
+   docker exec <caddy-контейнер> caddy reload --config /etc/caddy/Caddyfile
+   ```
+
+Все остальные команды из этой инструкции в этом варианте тоже выполняются с двумя `-f`.
+
+---
+
 ## 4. Первый вход и первоначальная настройка
 
 1. Откройте в браузере: `https://<ВАШ_ДОМЕН>`.

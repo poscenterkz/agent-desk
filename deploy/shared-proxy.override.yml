@@ -1,0 +1,40 @@
+# Run Agent Desk behind a Caddy that already serves 80/443 on the host
+# (another project's reverse proxy). Our own caddy service is switched off,
+# backend and frontend join the proxy's Docker network under unique aliases.
+#
+#   docker compose -f docker-compose.prod.yml -f deploy/shared-proxy.override.yml up -d --build
+#
+# EDGE_NETWORK in .env names the proxy's network (docker network ls).
+# The site block for the shared Caddyfile is in deploy/Caddyfile.shared.
+
+services:
+  caddy:
+    profiles: ["own-proxy"]
+
+  postgres:
+    mem_limit: 256m
+
+  redis:
+    mem_limit: 96m
+
+  backend:
+    mem_limit: 512m
+    networks:
+      default: {}
+      edge:
+        aliases: [agentdesk-backend]
+
+  frontend:
+    mem_limit: 256m
+    networks:
+      default: {}
+      edge:
+        aliases: [agentdesk-frontend]
+
+  backup:
+    mem_limit: 128m
+
+networks:
+  edge:
+    external: true
+    name: ${EDGE_NETWORK:-timetrack_timetrack}
