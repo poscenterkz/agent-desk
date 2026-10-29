@@ -355,7 +355,7 @@ export class CreateAgentDto {
   @IsOptional()
   @IsString()
   @MaxLength(200)
-  model?: string = 'openai/gpt-4o-mini';
+  model?: string;
 
   @IsOptional()
   @IsNumber()

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateAgentDto,
@@ -10,10 +10,28 @@ import {
 import { localDayStart } from '../../common/utils/day-start';
 import { resolveModel } from '../llm/models';
 import { normalizePhone } from '../../common/utils/phone';
+import { LlmCredentialsService } from '../llm/llm-credentials.service';
+import { getProviderCatalogEntry } from '../llm/provider-catalog';
 
 @Injectable()
 export class AgentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly llmCredentialsService?: LlmCredentialsService,
+  ) {}
+
+  private async resolveDefaultModel(organizationId: string, credentialId: string): Promise<string | null> {
+    if (this.llmCredentialsService) {
+      const modelsResult = await this.llmCredentialsService.getModels(organizationId, credentialId);
+      return modelsResult.defaultModel;
+    }
+    const cred = await this.prisma.llmCredential.findFirst({
+      where: { id: credentialId, organizationId },
+    });
+    if (!cred) return null;
+    const entry = getProviderCatalogEntry(cred.provider);
+    return entry?.recommended.fast[0]?.id || entry?.recommended.smart[0]?.id || null;
+  }
 
   async create(organizationId: string, dto: CreateAgentDto) {
     validateAgentPrompts(dto.prompts);
@@ -31,6 +49,7 @@ export class AgentsService {
     validateScheduleConfig(dto.scheduleConfig);
     validateFollowUpConfig(dto.followUpConfig);
 
+    let targetModel: string;
     if (dto.llmCredentialId) {
       const cred = await this.prisma.llmCredential.findFirst({
         where: { id: dto.llmCredentialId, organizationId },
@@ -38,9 +57,19 @@ export class AgentsService {
       if (!cred) {
         throw new BadRequestException('Ключ ИИ не найден');
       }
-    }
 
-    const targetModel = dto.model ?? 'openai/gpt-4o-mini';
+      if (!dto.model || dto.model.trim() === '') {
+        const defaultModel = await this.resolveDefaultModel(organizationId, dto.llmCredentialId);
+        if (!defaultModel) {
+          throw new BadRequestException('Выберите модель');
+        }
+        targetModel = defaultModel;
+      } else {
+        targetModel = dto.model.trim();
+      }
+    } else {
+      targetModel = dto.model && dto.model.trim() !== '' ? dto.model.trim() : 'openai/gpt-4o-mini';
+    }
 
     return this.prisma.agent.create({
       data: {
@@ -142,7 +171,7 @@ export class AgentsService {
   }
 
   async update(organizationId: string, id: string, dto: UpdateAgentDto) {
-    await this.findOne(organizationId, id);
+    const existing = await this.findOne(organizationId, id);
 
     if (dto.prompts !== undefined) {
       validateAgentPrompts(dto.prompts);
@@ -190,12 +219,41 @@ export class AgentsService {
       }
     }
 
+    let resolvedModel: string | undefined = undefined;
+    const isNewCredential =
+      dto.llmCredentialId !== undefined &&
+      dto.llmCredentialId !== null &&
+      dto.llmCredentialId !== existing.llmCredentialId;
+
+    if (isNewCredential && (dto.model === undefined || dto.model.trim() === '')) {
+      const defaultModel = await this.resolveDefaultModel(organizationId, dto.llmCredentialId!);
+      if (!defaultModel) {
+        throw new BadRequestException('Выберите модель');
+      }
+      resolvedModel = defaultModel;
+    } else if (dto.model !== undefined) {
+      if (dto.model.trim() === '') {
+        const currentCredId = dto.llmCredentialId !== undefined ? dto.llmCredentialId : existing.llmCredentialId;
+        if (currentCredId) {
+          const defaultModel = await this.resolveDefaultModel(organizationId, currentCredId);
+          if (!defaultModel) {
+            throw new BadRequestException('Выберите модель');
+          }
+          resolvedModel = defaultModel;
+        } else {
+          throw new BadRequestException('Выберите модель');
+        }
+      } else {
+        resolvedModel = dto.model.trim();
+      }
+    }
+
     return this.prisma.agent.update({
       where: { id },
       data: {
         name: dto.name,
         systemPrompt: dto.systemPrompt,
-        model: dto.model,
+        model: resolvedModel,
         llmCredentialId: dto.llmCredentialId,
         temperature: dto.temperature,
         bufferSeconds: dto.bufferSeconds,

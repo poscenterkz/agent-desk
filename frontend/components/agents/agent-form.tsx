@@ -31,6 +31,7 @@ import type {
   DayOfWeek,
   LlmCredential,
   LlmCredentialModel,
+  LlmCredentialModels,
   LlmProviderCatalog,
 } from '@/lib/types';
 
@@ -91,7 +92,7 @@ function validate(agent: AgentInput): Errors {
   if (!agent.name.trim()) errors.name = 'Введите название агента';
   if (!agent.systemPrompt.trim()) errors.systemPrompt = 'Введите системный промпт';
   if (agent.systemPrompt.length > 16000) errors.systemPrompt = 'Не более 16 000 символов';
-  if (!agent.model.trim()) errors.model = 'Введите модель';
+  if (!agent.model.trim() && !agent.llmCredentialId) errors.model = 'Выберите модель';
   if (agent.model.length > 200) errors.model = 'Не более 200 символов';
   if (!Number.isInteger(agent.bufferSeconds) || agent.bufferSeconds < 0 || agent.bufferSeconds > 60) {
     errors.buffer = 'Введите целое число от 0 до 60';
@@ -275,9 +276,13 @@ export function AgentForm({ agentId }: { agentId?: string }) {
   const [providersLoadError, setProvidersLoadError] = useState('');
   const [credentialsLoadError, setCredentialsLoadError] = useState('');
   const [credentialModels, setCredentialModels] = useState<LlmCredentialModel[]>([]);
+  const [recommendedModels, setRecommendedModels] = useState<NonNullable<LlmCredentialModels['recommended']>>([]);
   const [modelsSource, setModelsSource] = useState<'provider' | 'suggested' | null>(null);
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelsError, setModelsError] = useState('');
+  const [modelsRevision, setModelsRevision] = useState(0);
+  const [modelSearchOpen, setModelSearchOpen] = useState(false);
+  const [modelSearch, setModelSearch] = useState('');
   const resetModelCredentialRef = useRef<string | null>(null);
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const dirty = JSON.stringify(agent) !== JSON.stringify(initial);
@@ -317,6 +322,8 @@ export function AgentForm({ agentId }: { agentId?: string }) {
   function selectLlmCredential(value: string) {
     if ((value || null) === agent.llmCredentialId) return;
     resetModelCredentialRef.current = value || null;
+    setModelSearchOpen(false);
+    setModelSearch('');
     setErrors(current => ({
       ...current,
       llmCredentialId: undefined,
@@ -366,6 +373,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
     const credentialId = agent.llmCredentialId;
     if (!credentialId) {
       setCredentialModels([]);
+      setRecommendedModels([]);
       setModelsSource(null);
       setModelsError('');
       setModelsLoading(false);
@@ -374,21 +382,26 @@ export function AgentForm({ agentId }: { agentId?: string }) {
 
     let cancelled = false;
     const resetModel = resetModelCredentialRef.current === credentialId;
-    if (resetModel) resetModelCredentialRef.current = null;
     setModelsLoading(true);
     setModelsError('');
+    setCredentialModels([]);
+    setRecommendedModels([]);
+    setModelsSource(null);
     api.llmCredentialModels(credentialId).then(result => {
       if (cancelled) return;
       setCredentialModels(result.models);
+      setRecommendedModels(result.recommended ?? []);
       setModelsSource(result.source);
       if (resetModel) {
+        resetModelCredentialRef.current = null;
         setAgent(current => current.llmCredentialId === credentialId
-          ? { ...current, model: result.models[0]?.id ?? '' }
+          ? { ...current, model: result.defaultModel || result.recommended?.[0]?.id || result.models[0]?.id || '' }
           : current);
       }
     }).catch((err: unknown) => {
       if (cancelled) return;
       setCredentialModels([]);
+      setRecommendedModels([]);
       setModelsSource(null);
       setModelsError(err instanceof Error ? err.message : 'Не удалось загрузить модели');
       if (resetModel) {
@@ -400,7 +413,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
       if (!cancelled) setModelsLoading(false);
     });
     return () => { cancelled = true; };
-  }, [agent.llmCredentialId]);
+  }, [agent.llmCredentialId, modelsRevision]);
 
   useEffect(() => {
     if (!agentId) return;
@@ -508,7 +521,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
           credentialField?.focus();
         });
       } else if (
-        msg.includes('модел') ||
+        msg.toLowerCase().includes('модел') ||
         msg.includes('Провайдер не настроен') ||
         msg.toLowerCase().includes('model')
       ) {
@@ -554,6 +567,20 @@ export function AgentForm({ agentId }: { agentId?: string }) {
   const providerLabel = (providerId: string) => llmCatalog?.providers.find(
     provider => provider.id === providerId,
   )?.label || providerId;
+  const selectedRecommendation = recommendedModels.find(model => model.id === agent.model);
+  const selectedModel = credentialModels.find(model => model.id === agent.model);
+  const selectedProvider = llmCredentials.find(credential => credential.id === agent.llmCredentialId)?.provider;
+  const allowManualModel = modelsSource === 'suggested' || selectedProvider === 'custom' ||
+    selectedProvider === 'azure';
+  const filteredModels = credentialModels.filter(model =>
+    `${model.label} ${model.id}`.toLowerCase().includes(modelSearch.trim().toLowerCase()),
+  ).slice(0, 50);
+  function chooseModel(model: string) {
+    setAgent(current => ({ ...current, model }));
+    setErrors(current => ({ ...current, model: undefined }));
+    setModelSearchOpen(false);
+    setModelSearch('');
+  }
   return (
     <div className="mx-auto max-w-[1240px] px-4 py-8 md:px-10 md:pb-12">
       <form onSubmit={save} noValidate className="flex flex-col gap-6">
@@ -684,7 +711,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
                   Выбор ключа ИИ необязателен.
                 </div>
               )}
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4">
                 <div className="flex min-w-0 flex-col gap-3">
                   <label className={labelClass}>
                     Ключ ИИ
@@ -731,47 +758,94 @@ export function AgentForm({ agentId }: { agentId?: string }) {
                     </p>
                   )}
                 </div>
-                <label className={labelClass}>
-                  Модель
-                  <Input
-                    id="agent-model-select"
-                    list="agent-model-options"
-                    value={agent.model}
-                    maxLength={200}
-                    autoComplete="off"
-                    aria-invalid={Boolean(errors.model)}
-                    disabled={isOperator || modelsLoading}
-                    onChange={event => {
-                      setAgent(current => ({ ...current, model: event.target.value }));
-                      if (errors.model) setErrors(current => ({ ...current, model: undefined }));
-                    }}
-                  />
-                  <datalist id="agent-model-options">
-                    {credentialModels.map(model => (
-                      <option key={model.id} value={model.id} label={model.label} />
-                    ))}
-                  </datalist>
-                  <FieldError text={errors.model} />
-                  {modelsLoading && (
-                    <span role="status" className="text-xs font-normal text-secondary">
-                      Загрузка моделей…
-                    </span>
-                  )}
-                  {modelsSource === 'suggested' && (
-                    <span className="text-xs font-normal text-secondary">
-                      {'Провайдер не отдаёт список моделей, '}
-                      {'это подсказки — '}
-                      можно вписать свою.
-                    </span>
-                  )}
-                  {modelsError && (
-                    <span role="alert" className="text-xs font-normal text-error-ink">
-                      Не удалось загрузить модели: {modelsError}.{' '}
-                      Модель можно вписать вручную.
-                    </span>
-                  )}
-                </label>
-                <label className={labelClass}>
+                {agent.llmCredentialId && llmCredentials.length > 0 && (
+                  <div className="flex min-w-0 flex-col gap-2">
+                    {!modelsLoading && !modelsError && recommendedModels.length === 0 &&
+                    credentialModels.length === 0 ? (
+                      <label className={labelClass}>
+                        Название модели
+                        <Input id="agent-model-select" value={agent.model} maxLength={200}
+                          aria-invalid={Boolean(errors.model)}
+                          onChange={event => chooseModel(event.target.value)} />
+                        <span className={hintClass}>
+                          Узнайте у того, кто выдал вам адрес API
+                        </span>
+                      </label>
+                    ) : (
+                      <label className={labelClass}>
+                        Модель
+                        <Select id="agent-model-select" aria-invalid={Boolean(errors.model)}
+                          disabled={isOperator || modelsLoading || Boolean(modelsError)}
+                          value={modelsLoading || modelsError ? '' : modelSearchOpen ? '__other__' : agent.model}
+                          onChange={event => {
+                            if (event.target.value === '__other__') setModelSearchOpen(true);
+                            else chooseModel(event.target.value);
+                          }}>
+                          {(modelsLoading || modelsError || !agent.model) && (
+                            <option value="">
+                              {modelsLoading ? 'Загрузка моделей…' : 'Выберите модель'}
+                            </option>
+                          )}
+                          {recommendedModels.map(model => (
+                            <option key={model.id} value={model.id}>
+                              {model.title} — {model.label}{model.tier === 'fast' ? ' (рекомендуем)' : ''}
+                            </option>
+                          ))}
+                          {agent.model && !selectedRecommendation && (
+                            <option value={agent.model}>
+                              {selectedModel ? selectedModel.label : `Своя: ${agent.model}`}
+                            </option>
+                          )}
+                          <option value="__other__">Другая модель…</option>
+                        </Select>
+                        {!modelSearchOpen && selectedRecommendation && (
+                          <span className={hintClass}>{selectedRecommendation.hint}</span>
+                        )}
+                      </label>
+                    )}
+                    <FieldError text={errors.model} />
+                    {modelsError && (
+                      <div className="flex flex-col items-start gap-2">
+                        <span role="alert" className="text-xs text-error-ink">
+                          Не удалось загрузить модели: {modelsError}
+                        </span>
+                        <Button type="button" variant="ghost" onClick={() => setModelsRevision(value => value + 1)}>
+                          Повторить
+                        </Button>
+                      </div>
+                    )}
+                    {modelSearchOpen && !modelsLoading && !modelsError && (
+                      <div className="flex min-w-0 flex-col gap-2">
+                        <Input aria-label="Поиск модели" placeholder="Поиск модели"
+                          value={modelSearch}
+                          maxLength={200} onChange={event => setModelSearch(event.target.value)} />
+                        <div className="max-h-64 overflow-y-auto rounded-control border border-field">
+                          {filteredModels.map(model => (
+                            <button key={model.id} type="button" onClick={() => chooseModel(model.id)}
+                              className="flex w-full flex-col px-3 py-2 text-left text-sm hover:bg-accent-soft">
+                              <span className="break-words">{model.label}</span>
+                              <span className="break-all text-xs text-secondary">{model.id}</span>
+                            </button>
+                          ))}
+                          {filteredModels.length === 0 && (
+                            <p className="p-3 text-xs text-secondary">Модели не найдены</p>
+                          )}
+                        </div>
+                        {allowManualModel && modelSearch.trim() && (
+                          <Button type="button" variant="ghost" onClick={() => chooseModel(modelSearch.trim())}>
+                            Использовать «{modelSearch.trim()}»
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+              <details className="rounded-control border border-border p-3">
+                <summary className="cursor-pointer text-[13px] font-semibold text-tertiary">
+                  Дополнительно
+                </summary>
+                <label className={`${labelClass} mt-3 max-w-[320px]`}>
                   <span>Температура: <span className="font-mono">{agent.temperature}</span></span>
                   <input type="range" min="0" max="1" step="0.1" value={agent.temperature}
                     className="min-h-11 w-full accent-accent"
@@ -782,7 +856,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
                   </span>
                   <FieldError text={errors.temperature} />
                 </label>
-              </div>
+              </details>
             </Card>
             <Card className="flex flex-col gap-[18px]">
               <div className="flex flex-wrap items-baseline justify-between gap-2">

@@ -8,6 +8,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CryptoService } from '../crypto/crypto.service';
 import {
+  filterChatModels,
   getProviderCatalogEntry,
   LLM_PROVIDER_CATALOG,
   LlmProviderCatalogEntry,
@@ -15,12 +16,24 @@ import {
 import { assertSafeUrl, SAFE_URL_ERROR_MESSAGE } from '../../common/net/safe-url';
 import { CreateLlmCredentialDto, UpdateLlmCredentialDto } from './dto/llm-credential.dto';
 
+export interface RecommendedTierItem {
+  id: string;
+  tier: 'fast' | 'smart';
+  title: string;
+  hint: string;
+  label: string;
+}
+
+export interface ModelsResponseDto {
+  source: 'provider' | 'suggested';
+  models: { id: string; label: string }[];
+  recommended: RecommendedTierItem[];
+  defaultModel: string | null;
+}
+
 interface CachedModels {
   timestamp: number;
-  data: {
-    source: 'provider' | 'suggested';
-    models: { id: string; label: string }[];
-  };
+  data: ModelsResponseDto;
 }
 
 @Injectable()
@@ -43,6 +56,7 @@ export class LlmCredentialsService {
         docsUrl: p.docsUrl,
         needsBaseUrl: p.baseUrl === null,
         extraFields: p.extraFields || [],
+        recommended: p.recommended,
         suggestedModels: p.suggestedModels,
         supportsTools: p.supportsTools,
       })),
@@ -298,7 +312,7 @@ export class LlmCredentialsService {
     };
   }
 
-  async getModels(organizationId: string, id: string) {
+  async getModels(organizationId: string, id: string): Promise<ModelsResponseDto> {
     const credential = await this.getCredentialOrThrow(organizationId, id);
 
     const cached = this.modelsCache.get(id);
@@ -307,12 +321,16 @@ export class LlmCredentialsService {
     }
 
     const entry = getProviderCatalogEntry(credential.provider);
-    const suggested = entry?.suggestedModels || ['gpt-4o', 'gpt-4o-mini'];
+    const suggested = entry?.suggestedModels || [];
+    const filteredSuggested = filterChatModels(suggested.map((m) => ({ id: m, label: m })));
 
     if (!entry?.listModels && credential.provider !== 'custom') {
-      const result = {
-        source: 'suggested' as const,
-        models: suggested.map((m) => ({ id: m, label: m })),
+      const { recommended, defaultModel } = this.buildRecommended(entry, filteredSuggested, 'suggested');
+      const result: ModelsResponseDto = {
+        source: 'suggested',
+        models: filteredSuggested,
+        recommended,
+        defaultModel,
       };
       this.modelsCache.set(id, { timestamp: Date.now(), data: result });
       return result;
@@ -339,24 +357,107 @@ export class LlmCredentialsService {
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json?.data) && json.data.length > 0) {
-          const models = json.data.map((m: any) => ({
+          const rawModels = json.data.map((m: any) => ({
             id: m.id,
             label: m.display_name || m.name || m.id,
           }));
-          const result = { source: 'provider' as const, models };
+          const models = filterChatModels(rawModels);
+          const { recommended, defaultModel } = this.buildRecommended(entry, models, 'provider');
+          const result: ModelsResponseDto = {
+            source: 'provider',
+            models,
+            recommended,
+            defaultModel,
+          };
           this.modelsCache.set(id, { timestamp: Date.now(), data: result });
           return result;
         }
+      } else {
+        this.logger.warn(
+          `Failed to fetch models for provider ${credential.provider} (${id}): HTTP ${res.status}`,
+        );
       }
-    } catch (err) {
-      this.logger.debug(`Failed to fetch models for credential ${id}: ${err}`);
+    } catch (err: any) {
+      this.logger.warn(
+        `Failed to fetch models for provider ${credential.provider} (${id}): ${err?.message || err}`,
+      );
     }
 
-    const fallback = {
-      source: 'suggested' as const,
-      models: suggested.map((m) => ({ id: m, label: m })),
+    const { recommended, defaultModel } = this.buildRecommended(entry, filteredSuggested, 'suggested');
+    const fallback: ModelsResponseDto = {
+      source: 'suggested',
+      models: filteredSuggested,
+      recommended,
+      defaultModel,
     };
     return fallback;
+  }
+
+  private buildRecommended(
+    entry: LlmProviderCatalogEntry | undefined,
+    models: { id: string; label: string }[],
+    source: 'provider' | 'suggested',
+  ): { recommended: RecommendedTierItem[]; defaultModel: string | null } {
+    const recommendedList: RecommendedTierItem[] = [];
+
+    const fastCandidates = entry?.recommended?.fast || [];
+    const smartCandidates = entry?.recommended?.smart || [];
+
+    if (source === 'provider') {
+      const fastMatch = fastCandidates.find((cand) => models.some((m) => m.id === cand.id));
+      if (fastMatch) {
+        const modelObj = models.find((m) => m.id === fastMatch.id);
+        recommendedList.push({
+          id: fastMatch.id,
+          tier: 'fast',
+          title: 'Быстрая и недорогая',
+          hint: 'Подходит для большинства чатов',
+          label: modelObj?.label || fastMatch.label || fastMatch.id,
+        });
+      }
+
+      const smartMatch = smartCandidates.find((cand) => models.some((m) => m.id === cand.id));
+      if (smartMatch) {
+        const modelObj = models.find((m) => m.id === smartMatch.id);
+        recommendedList.push({
+          id: smartMatch.id,
+          tier: 'smart',
+          title: 'Умная',
+          hint: 'Лучше разбирается в сложных вопросах, дороже',
+          label: modelObj?.label || smartMatch.label || smartMatch.id,
+        });
+      }
+    } else {
+      if (fastCandidates.length > 0) {
+        const fastCand = fastCandidates[0];
+        const modelObj = models.find((m) => m.id === fastCand.id);
+        recommendedList.push({
+          id: fastCand.id,
+          tier: 'fast',
+          title: 'Быстрая и недорогая',
+          hint: 'Подходит для большинства чатов',
+          label: fastCand.label || modelObj?.label || fastCand.id,
+        });
+      }
+
+      if (smartCandidates.length > 0) {
+        const smartCand = smartCandidates[0];
+        const modelObj = models.find((m) => m.id === smartCand.id);
+        recommendedList.push({
+          id: smartCand.id,
+          tier: 'smart',
+          title: 'Умная',
+          hint: 'Лучше разбирается в сложных вопросах, дороже',
+          label: smartCand.label || modelObj?.label || smartCand.id,
+        });
+      }
+    }
+
+    const fastRec = recommendedList.find((r) => r.tier === 'fast');
+    const smartRec = recommendedList.find((r) => r.tier === 'smart');
+    const defaultModel = fastRec?.id || smartRec?.id || models[0]?.id || null;
+
+    return { recommended: recommendedList, defaultModel };
   }
 
   private async executeCheck(
@@ -381,7 +482,15 @@ export class LlmCredentialsService {
     try {
       let res: Response;
 
-      if (entry?.kind === 'anthropic') {
+      if (credential.provider === 'openrouter') {
+        const headers = this.authHeaders(credential.provider, plainApiKey, credential.extra);
+        res = await fetch(`${baseUrl}/key`, {
+          method: 'GET',
+          headers,
+          signal: timeout,
+          redirect: 'manual',
+        });
+      } else if (entry?.kind === 'anthropic') {
         res = await fetch(`${baseUrl}/models`, {
           method: 'GET',
           headers: this.authHeaders(credential.provider, plainApiKey, credential.extra),
@@ -463,6 +572,17 @@ export class LlmCredentialsService {
       } catch {}
 
       const errLower = errText.toLowerCase();
+      if (
+        (res.status === 400 || res.status === 404) &&
+        (errLower.includes('api key') ||
+          errLower.includes('api_key') ||
+          errLower.includes('apikey') ||
+          errLower.includes('authentication') ||
+          errLower.includes('unauthorized'))
+      ) {
+        return { status: 'invalid', lastError: 'Неверный ключ или нет доступа' };
+      }
+
       if (
         errLower.includes('insufficient_quota') ||
         errLower.includes('credit') ||

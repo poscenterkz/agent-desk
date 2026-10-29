@@ -578,7 +578,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
 
       const modelsRes = await credentialsService.getModels('org-1', 'cred-pplx');
       expect(modelsRes.source).toBe('suggested');
-      expect(modelsRes.models.map((m) => m.id)).toEqual(['sonar-pro', 'sonar', 'sonar-reasoning']);
+      expect(modelsRes.models.map((m) => m.id)).toEqual(['sonar', 'sonar-pro', 'sonar-reasoning']);
     });
   });
 });

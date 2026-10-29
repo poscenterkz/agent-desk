@@ -559,6 +559,12 @@ export interface LlmCredentialModel {
 export interface LlmCredentialModels {
   source: 'provider' | 'suggested';
   models: LlmCredentialModel[];
+  recommended?: (LlmCredentialModel & {
+    tier: 'fast' | 'smart';
+    title: string;
+    hint: string;
+  })[];
+  defaultModel?: string | null;
 }
 
 export interface AgentLlmCredential {
@@ -567,4 +573,3 @@ export interface AgentLlmCredential {
   provider: string;
   status: LlmCredentialStatus;
 }
-
