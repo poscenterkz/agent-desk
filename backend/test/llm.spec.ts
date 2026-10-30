@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { LlmMessage, LlmOptions } from '../src/modules/llm/interfaces/llm-provider.interface';
 import { OrchestratorService } from '../src/modules/orchestrator/orchestrator.service';
 import { UnrecoverableError } from 'bullmq';
+import * as safeFetchModule from '../src/common/net/safe-fetch';
 
 describe('Stage 16 - Real LLMs (Catalog, Routing, Providers, Errors & Retries)', () => {
   describe('16.1 resolveModel', () => {
@@ -174,14 +175,10 @@ describe('Stage 16 - Real LLMs (Catalog, Routing, Providers, Errors & Retries)',
   });
 
   describe('16.2 OpenAI Provider token parameter', () => {
-    let originalFetch: any;
-
-    beforeEach(() => {
-      originalFetch = global.fetch;
-    });
+    let fetchSpy: jest.SpyInstance;
 
     afterEach(() => {
-      global.fetch = originalFetch;
+      fetchSpy?.mockRestore();
     });
 
     it('should send max_completion_tokens for gpt-4.1 / o* models and omit temperature for o1', async () => {
@@ -196,17 +193,16 @@ describe('Stage 16 - Real LLMs (Catalog, Routing, Providers, Errors & Retries)',
       const provider = new OpenAiLlmProvider(configMock);
       let capturedPayload: any = null;
 
-      global.fetch = jest.fn().mockImplementation(async (url: string, opts: any) => {
+      fetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockImplementation(async (url: string, opts: any) => {
         capturedPayload = JSON.parse(opts.body);
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
+        return new Response(
+          JSON.stringify({
             choices: [{ message: { content: 'Test response' } }],
             usage: { prompt_tokens: 10, completion_tokens: 5 },
           }),
-        };
-      }) as any;
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      });
 
       // 1. gpt-4.1-mini: max_completion_tokens
       await provider.generateResponse([{ role: 'user', content: 'Hi' }], {

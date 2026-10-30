@@ -8,6 +8,7 @@ import {
 import { LlmCredentialsService } from '../src/modules/llm/llm-credentials.service';
 import { CryptoService } from '../src/modules/crypto/crypto.service';
 import { AgentsService } from '../src/modules/agents/agents.service';
+import * as safeFetchModule from '../src/common/net/safe-fetch';
 
 describe('Stage 21 & 21.1 - Model Selection, Recommended Models & Verification', () => {
   const testKeyHex = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
@@ -119,8 +120,7 @@ describe('Stage 21 & 21.1 - Model Selection, Recommended Models & Verification',
       };
       const credentialsService = new LlmCredentialsService(prismaMock, cryptoService);
 
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockImplementation(async (url: string) => {
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockImplementation(async (url: string) => {
         if (url.includes('/key')) {
           return {
             ok: false,
@@ -140,7 +140,7 @@ describe('Stage 21 & 21.1 - Model Selection, Recommended Models & Verification',
         expect(checkRes.status).toBe('invalid');
         expect(checkRes.lastError).toBe('Неверный ключ или нет доступа');
       } finally {
-        global.fetch = originalFetch;
+        safeFetchSpy.mockRestore();
       }
     });
 
@@ -159,8 +159,7 @@ describe('Stage 21 & 21.1 - Model Selection, Recommended Models & Verification',
       };
       const credentialsService = new LlmCredentialsService(prismaMock, cryptoService);
 
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockImplementation(async (url: string) => {
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockImplementation(async (url: string) => {
         if (url.includes('/key')) {
           return {
             ok: true,
@@ -186,7 +185,7 @@ describe('Stage 21 & 21.1 - Model Selection, Recommended Models & Verification',
         expect(checkRes.status).toBe('ok');
         expect(checkRes.lastError).toBeNull();
       } finally {
-        global.fetch = originalFetch;
+        safeFetchSpy.mockRestore();
       }
     });
   });
@@ -206,8 +205,7 @@ describe('Stage 21 & 21.1 - Model Selection, Recommended Models & Verification',
       };
       const credentialsService = new LlmCredentialsService(prismaMock, cryptoService);
 
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockResolvedValue({
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockResolvedValue({
         ok: false,
         status: 401,
         text: async () => 'Invalid API Key',
@@ -224,7 +222,7 @@ describe('Stage 21 & 21.1 - Model Selection, Recommended Models & Verification',
         expect(res.recommended[1].id).toBe('claude-sonnet-5-5');
         expect(res.defaultModel).toBe('claude-haiku-5-5');
       } finally {
-        global.fetch = originalFetch;
+        safeFetchSpy.mockRestore();
       }
     });
 
@@ -242,8 +240,7 @@ describe('Stage 21 & 21.1 - Model Selection, Recommended Models & Verification',
       };
       const credentialsService = new LlmCredentialsService(prismaMock, cryptoService);
 
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockResolvedValue({
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockResolvedValue({
         ok: true,
         status: 200,
         json: async () => ({
@@ -279,7 +276,7 @@ describe('Stage 21 & 21.1 - Model Selection, Recommended Models & Verification',
         });
         expect(res.defaultModel).toBe('gpt-5.4-mini');
       } finally {
-        global.fetch = originalFetch;
+        safeFetchSpy.mockRestore();
       }
     });
 
@@ -297,9 +294,8 @@ describe('Stage 21 & 21.1 - Model Selection, Recommended Models & Verification',
       };
       const credentialsService = new LlmCredentialsService(prismaMock, cryptoService);
 
-      const originalFetch = global.fetch;
       // Provide gpt-5.6-luna (2nd candidate for fast) and gpt-5.4 (2nd candidate for smart)
-      global.fetch = jest.fn().mockResolvedValue({
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockResolvedValue({
         ok: true,
         status: 200,
         json: async () => ({
@@ -317,7 +313,7 @@ describe('Stage 21 & 21.1 - Model Selection, Recommended Models & Verification',
         expect(res.recommended[1].id).toBe('gpt-5.4');
         expect(res.defaultModel).toBe('gpt-5.6-luna');
       } finally {
-        global.fetch = originalFetch;
+        safeFetchSpy.mockRestore();
       }
     });
 
@@ -337,8 +333,7 @@ describe('Stage 21 & 21.1 - Model Selection, Recommended Models & Verification',
 
       const warnSpy = jest.spyOn((credentialsService as any).logger, 'warn').mockImplementation();
 
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockResolvedValue({
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockResolvedValue({
         ok: false,
         status: 500,
         text: async () => 'Internal Server Error',
@@ -357,7 +352,7 @@ describe('Stage 21 & 21.1 - Model Selection, Recommended Models & Verification',
         );
       } finally {
         warnSpy.mockRestore();
-        global.fetch = originalFetch;
+        safeFetchSpy.mockRestore();
       }
     });
 

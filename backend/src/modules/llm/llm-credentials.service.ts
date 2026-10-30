@@ -14,6 +14,7 @@ import {
   LlmProviderCatalogEntry,
 } from './provider-catalog';
 import { assertSafeUrl, SAFE_URL_ERROR_MESSAGE } from '../../common/net/safe-url';
+import { safeFetch } from '../../common/net/safe-fetch';
 import { CreateLlmCredentialDto, UpdateLlmCredentialDto } from './dto/llm-credential.dto';
 
 export interface RecommendedTierItem {
@@ -342,16 +343,14 @@ export class LlmCredentialsService {
       if (!baseUrl) {
         throw new Error('No baseUrl');
       }
-      await assertSafeUrl(baseUrl);
 
       const plainApiKey = this.cryptoService.decrypt(credential.encryptedKey);
       const headers = this.authHeaders(credential.provider, plainApiKey, credential.extra);
 
-      const res = await fetch(`${baseUrl}/models`, {
+      const res = await safeFetch(`${baseUrl}/models`, {
         method: 'GET',
         headers,
         signal: AbortSignal.timeout(10000),
-        redirect: 'manual',
       });
 
       if (res.ok) {
@@ -471,12 +470,6 @@ export class LlmCredentialsService {
       return { status: 'error', lastError: 'Укажите адрес API' };
     }
 
-    try {
-      await assertSafeUrl(baseUrl);
-    } catch (err: any) {
-      return { status: 'error', lastError: SAFE_URL_ERROR_MESSAGE };
-    }
-
     const timeout = AbortSignal.timeout(15000);
 
     try {
@@ -484,24 +477,22 @@ export class LlmCredentialsService {
 
       if (credential.provider === 'openrouter') {
         const headers = this.authHeaders(credential.provider, plainApiKey, credential.extra);
-        res = await fetch(`${baseUrl}/key`, {
+        res = await safeFetch(`${baseUrl}/key`, {
           method: 'GET',
           headers,
           signal: timeout,
-          redirect: 'manual',
         });
       } else if (entry?.kind === 'anthropic') {
-        res = await fetch(`${baseUrl}/models`, {
+        res = await safeFetch(`${baseUrl}/models`, {
           method: 'GET',
           headers: this.authHeaders(credential.provider, plainApiKey, credential.extra),
           signal: timeout,
-          redirect: 'manual',
         });
       } else if (entry?.kind === 'azure') {
         const extra = credential.extra as any;
         const apiVersion = extra?.apiVersion || '2024-02-15-preview';
         const deployment = extra?.deployment || entry.suggestedModels[0];
-        res = await fetch(`${baseUrl}/openai/deployments/${deployment}/chat/completions?api-version=${apiVersion}`, {
+        res = await safeFetch(`${baseUrl}/openai/deployments/${deployment}/chat/completions?api-version=${apiVersion}`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -512,16 +503,14 @@ export class LlmCredentialsService {
             max_tokens: 1,
           }),
           signal: timeout,
-          redirect: 'manual',
         });
       } else if (entry?.listModels && credential.provider !== 'yandex') {
         // OpenAI-compatible with listModels: GET /models
         const headers = this.authHeaders(credential.provider, plainApiKey, credential.extra);
-        res = await fetch(`${baseUrl}/models`, {
+        res = await safeFetch(`${baseUrl}/models`, {
           method: 'GET',
           headers,
           signal: timeout,
-          redirect: 'manual',
         });
       } else {
         // 1-token generation fallback (e.g. Perplexity, Yandex)
@@ -530,7 +519,7 @@ export class LlmCredentialsService {
         };
         Object.assign(headers, this.authHeaders(credential.provider, plainApiKey, credential.extra));
         const model = entry?.suggestedModels[0] || 'gpt-4o-mini';
-        res = await fetch(`${baseUrl}/chat/completions`, {
+        res = await safeFetch(`${baseUrl}/chat/completions`, {
           method: 'POST',
           headers,
           body: JSON.stringify({
@@ -539,7 +528,6 @@ export class LlmCredentialsService {
             messages: [{ role: 'user', content: 'hi' }],
           }),
           signal: timeout,
-          redirect: 'manual',
         });
       }
 

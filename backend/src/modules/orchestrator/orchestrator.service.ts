@@ -16,7 +16,7 @@ import { LlmError, llmErrorMessage } from '../llm/llm-error';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { InboundMessageBus } from '../whatsapp/inbound-message.bus';
 import { normalizePhone } from '../../common/utils/phone';
-import { assertSafeUrl, isPrivateOrLoopbackIp as checkPrivateIp } from '../../common/net/safe-url';
+import { safeFetch } from '../../common/net/safe-fetch';
 import {
   OrchestratorQueueService,
   BufferJobPayload,
@@ -1184,8 +1184,6 @@ export class OrchestratorService implements OnModuleInit {
         const webhookConfig = targetFn.webhook as any;
         if (webhookConfig && webhookConfig.url) {
           try {
-            await this.checkSsrf(webhookConfig.url);
-
             if (!lastInboundClientMessageId) {
               const lastClientMsg = await this.prisma.message.findFirst({
                 where: { dialogId, direction: 'INBOUND', senderType: 'CLIENT' },
@@ -1217,13 +1215,24 @@ export class OrchestratorService implements OnModuleInit {
               agentId: agent.id,
             };
 
-            const webhookRes = await fetch(webhookConfig.url, {
-              method: 'POST',
-              headers,
-              body: JSON.stringify(webhookPayload),
-              signal: AbortSignal.timeout(10000),
-              redirect: 'manual',
-            });
+            const allowPrivate =
+              process.env.ALLOW_PRIVATE_WEBHOOKS === 'true' ||
+              this.configService?.get<string>('ALLOW_PRIVATE_WEBHOOKS') === 'true';
+
+            const webhookRes = await safeFetch(
+              webhookConfig.url,
+              {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(webhookPayload),
+                signal: AbortSignal.timeout(10000),
+                redirect: 'manual',
+              },
+              {
+                allowHttp: true,
+                allowPrivate,
+              },
+            );
 
             if (webhookRes.status >= 300 && webhookRes.status < 400) {
               callStatus = 'ERROR';
@@ -1586,33 +1595,7 @@ export class OrchestratorService implements OnModuleInit {
     return '';
   }
 
-  private async checkSsrf(urlString: string): Promise<void> {
-    const parsedUrl = new URL(urlString);
-    if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-      throw new Error(`Запрещенный протокол вебхука: ${parsedUrl.protocol}`);
-    }
 
-    const allowPrivate =
-      process.env.ALLOW_PRIVATE_WEBHOOKS === 'true' ||
-      this.configService?.get<string>('ALLOW_PRIVATE_WEBHOOKS') === 'true';
-
-    if (allowPrivate) {
-      return;
-    }
-
-    const lookups = await dns.promises.lookup(parsedUrl.hostname, { all: true });
-
-    for (const entry of lookups) {
-      const ip = entry.address;
-      if (this.isPrivateOrLoopbackIp(ip)) {
-        throw new Error(`SSRF blocked: ${parsedUrl.hostname} resolves to private/loopback IP ${ip}`);
-      }
-    }
-  }
-
-  private isPrivateOrLoopbackIp(ip: string): boolean {
-    return checkPrivateIp(ip);
-  }
 
   async generateDraft(dialogId: string, agentId: string): Promise<string> {
     const lockToken = await this.bufferService.acquireDialogLock(dialogId);

@@ -10,7 +10,7 @@ import { LlmError } from '../llm-error';
 import { executeLlmWithRetry } from '../llm-retry';
 import { resolveModel } from '../models';
 import { fromAnthropicResponse, toAnthropicPayload } from './anthropic-mapper';
-import { assertSafeUrl } from '../../../common/net/safe-url';
+import { safeFetch } from '../../../common/net/safe-fetch';
 
 export interface ExtendedAnthropicOptions extends LlmOptions {
   apiKey?: string;
@@ -37,7 +37,6 @@ export class AnthropicLlmProvider implements ILlmProvider {
     }
 
     const baseUrl = (rawBaseUrl || 'https://api.anthropic.com/v1').replace(/\/$/, '');
-    await assertSafeUrl(baseUrl);
 
     const requestedModel = options?.model || 'claude-haiku-5-5';
     let modelId = requestedModel;
@@ -55,7 +54,7 @@ export class AnthropicLlmProvider implements ILlmProvider {
 
     return executeLlmWithRetry<LlmResult>(
       async () => {
-        const res = await fetch(`${baseUrl}/messages`, {
+        const res = await safeFetch(`${baseUrl}/messages`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -64,7 +63,7 @@ export class AnthropicLlmProvider implements ILlmProvider {
           },
           body: JSON.stringify(payload),
           signal,
-          redirect: 'manual',
+          timeoutMs,
         });
 
         if (res.status >= 300 && res.status < 400) {

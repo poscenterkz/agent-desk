@@ -11,7 +11,7 @@ import {
 import { LlmError } from '../llm-error';
 import { executeLlmWithRetry } from '../llm-retry';
 import { resolveModel } from '../models';
-import { assertSafeUrl } from '../../../common/net/safe-url';
+import { safeFetch } from '../../../common/net/safe-fetch';
 
 export interface ExtendedLlmOptions extends LlmOptions {
   apiKey?: string;
@@ -42,7 +42,6 @@ export class OpenAiLlmProvider implements ILlmProvider {
     }
 
     const baseUrl = (rawBaseUrl || 'https://api.openai.com/v1').replace(/\/$/, '');
-    await assertSafeUrl(baseUrl);
 
     const requestedModel = options?.model || defaultModel;
     let modelId = requestedModel;
@@ -156,12 +155,12 @@ export class OpenAiLlmProvider implements ILlmProvider {
 
     return executeLlmWithRetry<LlmResult>(
       async () => {
-        const res = await fetch(endpointUrl, {
+        const res = await safeFetch(endpointUrl, {
           method: 'POST',
           headers,
           body: JSON.stringify(payload),
           signal,
-          redirect: 'manual',
+          timeoutMs,
         });
 
         if (res.status >= 300 && res.status < 400) {

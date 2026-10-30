@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import * as dns from 'node:dns/promises';
 import { assertSafeUrl, isPrivateOrLoopbackIp, SAFE_URL_ERROR_MESSAGE } from '../src/common/net/safe-url';
+import * as safeFetchModule from '../src/common/net/safe-fetch';
 import { LLM_PROVIDER_CATALOG, getProviderCatalogEntry } from '../src/modules/llm/provider-catalog';
 import { LlmCredentialsService } from '../src/modules/llm/llm-credentials.service';
 import { LlmService } from '../src/modules/llm/llm.service';
@@ -132,8 +133,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
       const credentialsService = new LlmCredentialsService(prismaMock, cryptoService);
 
       // Mock safe dns lookup and check request
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockResolvedValue({
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockResolvedValue({
         ok: true,
         status: 200,
         json: async () => ({ data: [{ id: 'gpt-4o' }] }),
@@ -158,7 +158,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
       expect(list[0].agentsCount).toBe(2);
       expect((list[0] as any).encryptedKey).toBeUndefined();
 
-      global.fetch = originalFetch;
+      safeFetchSpy.mockRestore();
     });
 
     it('rejects duplicate non-custom provider with 409 Conflict', async () => {
@@ -227,8 +227,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
       };
 
       const credentialsService = new LlmCredentialsService(prismaMock, cryptoService);
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockResolvedValue({
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockResolvedValue({
         ok: true,
         status: 200,
         json: async () => ({ data: [{ id: 'gpt-4o' }, { id: 'gpt-4o-mini' }] }),
@@ -239,7 +238,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
       expect(res.lastError).toBeNull();
       expect(res.modelsCount).toBe(2);
 
-      global.fetch = originalFetch;
+      safeFetchSpy.mockRestore();
     });
 
     it('sets status=invalid on 401/403 response', async () => {
@@ -256,8 +255,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
       };
 
       const credentialsService = new LlmCredentialsService(prismaMock, cryptoService);
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockResolvedValue({
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockResolvedValue({
         ok: false,
         status: 401,
         text: async () => 'Invalid API key',
@@ -267,7 +265,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
       expect(res.status).toBe('invalid');
       expect(res.lastError).toBe('Неверный ключ или нет доступа');
 
-      global.fetch = originalFetch;
+      safeFetchSpy.mockRestore();
     });
 
     it('sets status=error with "Нет средств на балансе провайдера" on 402 or insufficient_quota text', async () => {
@@ -284,8 +282,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
       };
 
       const credentialsService = new LlmCredentialsService(prismaMock, cryptoService);
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockResolvedValue({
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockResolvedValue({
         ok: false,
         status: 429,
         text: async () => 'You have exceeded your current quota (insufficient_quota)',
@@ -295,7 +292,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
       expect(res.status).toBe('error');
       expect(res.lastError).toBe('Нет средств на балансе провайдера');
 
-      global.fetch = originalFetch;
+      safeFetchSpy.mockRestore();
     });
 
     it('sets status=error with "Провайдер недоступен" on timeout/network abort', async () => {
@@ -312,14 +309,13 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
       };
 
       const credentialsService = new LlmCredentialsService(prismaMock, cryptoService);
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockRejectedValue(new Error('Fetch timed out'));
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockRejectedValue(new Error('Fetch timed out'));
 
       const res = await credentialsService.checkCredential('org-1', 'cred-1');
       expect(res.status).toBe('error');
       expect(res.lastError).toBe('Провайдер недоступен');
 
-      global.fetch = originalFetch;
+      safeFetchSpy.mockRestore();
     });
   });
 
@@ -377,8 +373,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
       let capturedHeaders: any = {};
       let capturedBody: any = {};
 
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockImplementation(async (url: string, opts: any) => {
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockImplementation(async (url: string, opts: any) => {
         capturedUrl = url;
         capturedHeaders = opts.headers;
         capturedBody = JSON.parse(opts.body);
@@ -389,8 +384,8 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
             choices: [{ message: { content: 'Deepseek ответ' } }],
             usage: { prompt_tokens: 5, completion_tokens: 10 },
           }),
-        };
-      }) as any;
+        } as any;
+      });
 
       const res = await llmService.generateReply(
         'org-1',
@@ -406,7 +401,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
       expect(capturedHeaders['Authorization']).toBe('Bearer sk-deepseek-key');
       expect(capturedBody.model).toBe('deepseek-chat');
 
-      global.fetch = originalFetch;
+      safeFetchSpy.mockRestore();
     });
 
     it('sets OpenRouter specific headers only for openrouter provider', async () => {
@@ -434,8 +429,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
       );
 
       let capturedHeaders: any = {};
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockImplementation(async (url: string, opts: any) => {
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockImplementation(async (url: string, opts: any) => {
         capturedHeaders = opts.headers;
         return {
           ok: true,
@@ -443,8 +437,8 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
           json: async () => ({
             choices: [{ message: { content: 'OpenRouter ответ' } }],
           }),
-        };
-      }) as any;
+        } as any;
+      });
 
       await llmService.generateReply('org-1', [{ role: 'user', content: 'Привет' }], {
         agent: { id: 'agent-or', llmCredentialId: 'cred-or' },
@@ -454,7 +448,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
       expect(capturedHeaders['HTTP-Referer']).toBe('http://localhost:3000');
       expect(capturedHeaders['X-Title']).toBe('Agent Desk');
 
-      global.fetch = originalFetch;
+      safeFetchSpy.mockRestore();
     });
 
     it('omits tools when provider catalog has supportsTools: false (e.g. perplexity)', async () => {
@@ -482,8 +476,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
       );
 
       let capturedBody: any = {};
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockImplementation(async (url: string, opts: any) => {
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockImplementation(async (url: string, opts: any) => {
         capturedBody = JSON.parse(opts.body);
         return {
           ok: true,
@@ -491,8 +484,8 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
           json: async () => ({
             choices: [{ message: { content: 'Perplexity ответ' } }],
           }),
-        };
-      }) as any;
+        } as any;
+      });
 
       await llmService.generateReply('org-1', [{ role: 'user', content: 'Привет' }], {
         agent: { id: 'agent-pplx', llmCredentialId: 'cred-pplx' },
@@ -508,7 +501,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
 
       expect(capturedBody.tools).toBeUndefined();
 
-      global.fetch = originalFetch;
+      safeFetchSpy.mockRestore();
     });
 
     it('updates credential to status=invalid when provider returns 401 during generation', async () => {
@@ -537,8 +530,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
         cryptoService,
       );
 
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockResolvedValue({
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockResolvedValue({
         ok: false,
         status: 401,
         text: async () => 'Unauthorized: Key revoked',
@@ -559,7 +551,7 @@ describe('Stage 20 - Tenant AI Credentials & SSRF Protection', () => {
         }),
       });
 
-      global.fetch = originalFetch;
+      safeFetchSpy.mockRestore();
     });
   });
 

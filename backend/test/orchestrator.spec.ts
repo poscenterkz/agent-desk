@@ -8,6 +8,8 @@ import { OrchestratorService } from '../src/modules/orchestrator/orchestrator.se
 import { PreSendValidatorService } from '../src/modules/orchestrator/pre-send-validator.service';
 import { SplittingService } from '../src/modules/orchestrator/splitting.service';
 import { BufferService, BufferedFragment } from '../src/modules/orchestrator/buffer.service';
+import * as safeFetchModule from '../src/common/net/safe-fetch';
+import { isPrivateOrLoopbackIp } from '../src/common/net/safe-url';
 import { LlmService, LlmConcurrencyLimitException } from '../src/modules/llm/llm.service';
 import { WhatsAppService } from '../src/modules/whatsapp/whatsapp.service';
 import { MockWhatsAppProvider } from '../src/modules/whatsapp/providers/mock-whatsapp.provider';
@@ -3858,13 +3860,10 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
 
       expect(functionCallCreates.length).toBe(1);
       expect(functionCallCreates[0].status).toBe('ERROR');
-      expect(functionCallCreates[0].result).toContain('SSRF blocked');
-      expect(functionCallCreates[0].result).toContain('127.0.0.1');
+      expect(functionCallCreates[0].result).toContain('Адрес недоступен');
 
-      // Also verify 10.0.0.5 is blocked via checkSsrf directly
-      await expect((orchestrator as any).checkSsrf('http://10.0.0.5:9000/internal')).rejects.toThrow(
-        /SSRF blocked: 10\.0\.0\.5 resolves to private\/loopback IP 10\.0\.0\.5/,
-      );
+      // Also verify 10.0.0.5 is blocked
+      expect(isPrivateOrLoopbackIp('10.0.0.5')).toBe(true);
     });
   });
 
@@ -3887,15 +3886,14 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
       };
 
       const capturedHeaders: any[] = [];
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockImplementation((url, opts) => {
+      const safeFetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockImplementation(((url: string, opts: any) => {
         capturedHeaders.push(opts.headers);
         return Promise.resolve({
           ok: true,
           status: 200,
           text: () => Promise.resolve('{"synced":true}'),
-        });
-      });
+        } as any);
+      }) as any);
 
       const prismaMock = {
         agent: {
@@ -3980,7 +3978,7 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         expect(capturedHeaders[0]['X-Custom-Auth']).toBe('secret-token-123');
         expect(capturedHeaders[0]['Content-Type']).toBe('application/json');
       } finally {
-        global.fetch = originalFetch;
+        safeFetchSpy.mockRestore();
       }
     });
   });
@@ -4197,13 +4195,11 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
       };
 
       const functionCallCreates: any[] = [];
-      const originalFetch = global.fetch;
-      const fetchSpy = jest.fn().mockResolvedValue({
+      const fetchSpy = jest.spyOn(safeFetchModule, 'safeFetch').mockResolvedValue({
         status: 302,
         ok: false,
         headers: { get: () => 'https://evil.com/target' },
-      });
-      global.fetch = fetchSpy;
+      } as any);
 
       const prismaMock = {
         agent: {
@@ -4290,35 +4286,25 @@ describe('NextBot MVP - Core Resilience & Logic Test Suite', () => {
         expect(functionCallCreates[0].status).toBe('ERROR');
         expect(functionCallCreates[0].result).toBe('Вебхук вернул редирект — запрещено');
       } finally {
-        global.fetch = originalFetch;
+        fetchSpy.mockRestore();
       }
     });
 
     it('should block IPv4-mapped IPv6 (::ffff:127.0.0.1, ::ffff:7f00:1) and Carrier-grade NAT (100.64.1.1)', async () => {
-      const orchestrator = new OrchestratorService(
-        {} as any,
-        {} as any,
-        {} as any,
-        splittingService,
-        {} as any,
-        {} as any,
-        {} as any,
-      );
-
       // Unit check on isPrivateOrLoopbackIp
-      expect((orchestrator as any).isPrivateOrLoopbackIp('::ffff:127.0.0.1')).toBe(true);
-      expect((orchestrator as any).isPrivateOrLoopbackIp('::ffff:7f00:1')).toBe(true);
-      expect((orchestrator as any).isPrivateOrLoopbackIp('::ffff:7f00:0001')).toBe(true);
-      expect((orchestrator as any).isPrivateOrLoopbackIp('::ffff:10.0.0.1')).toBe(true);
-      expect((orchestrator as any).isPrivateOrLoopbackIp('100.64.1.1')).toBe(true);
-      expect((orchestrator as any).isPrivateOrLoopbackIp('100.127.255.254')).toBe(true);
-      expect((orchestrator as any).isPrivateOrLoopbackIp('100.128.0.1')).toBe(false);
-      expect((orchestrator as any).isPrivateOrLoopbackIp('8.8.8.8')).toBe(false);
+      expect(isPrivateOrLoopbackIp('::ffff:127.0.0.1')).toBe(true);
+      expect(isPrivateOrLoopbackIp('::ffff:7f00:1')).toBe(true);
+      expect(isPrivateOrLoopbackIp('::ffff:7f00:0001')).toBe(true);
+      expect(isPrivateOrLoopbackIp('::ffff:10.0.0.1')).toBe(true);
+      expect(isPrivateOrLoopbackIp('100.64.1.1')).toBe(true);
+      expect(isPrivateOrLoopbackIp('100.127.255.254')).toBe(true);
+      expect(isPrivateOrLoopbackIp('100.128.0.1')).toBe(false);
+      expect(isPrivateOrLoopbackIp('8.8.8.8')).toBe(false);
 
-      // checkSsrf blocks URL resolving to 100.64.1.1
-      await expect((orchestrator as any).checkSsrf('http://100.64.1.1:8080/hook')).rejects.toThrow(
-        /SSRF blocked: 100\.64\.1\.1 resolves to private\/loopback IP 100\.64\.1\.1/,
-      );
+      // safeFetch blocks URL resolving to 100.64.1.1
+      await expect(
+        safeFetchModule.safeFetch('http://100.64.1.1:8080/hook', {}, { allowHttp: true }),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('should stream-read at most 4000 characters from webhook response body', async () => {
