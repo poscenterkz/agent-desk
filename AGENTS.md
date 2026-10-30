@@ -47,6 +47,36 @@ Agent Desk — сервис, где ИИ-агент отвечает клиен�
 
 Новые записи — сверху. Для каждого этапа: что сделано, коммит, статус выкладки, что осталось.
 
+### Этап 24 — security-обновления, локальная приёмка завершена (2026-10-30)
+- Подготовлены read-only задания Sonnet backend и Gemini frontend: `docs/prompts/stage-24.0-*-audit.md`.
+  Аудит должен подтвердить advisories, применимость и точные совместимые версии, без изменения кода/lockfile.
+- Исполнители автоматически не запускались, отчёты ожидаются в `docs/security/`.
+  Обновления, регрессия тестером и следующая выкладка ещё не выполнялись. Коммита этапа 24 нет.
+- Аудиты получены: backend 9 production-записей, frontend 3; код/lockfile не менялись.
+  Куратор проверил JSON, первоисточники GHSA body-parser/Next и версии кандидатов через npm view.
+- В frontend-аудите найдены ошибки плана: Next 15.5.28 сохраняет postcss 8.4.31, нужен scoped override;
+  Next 16.4.3 по peerDependencies не требует обязательного React 19. 38 диапазонов next-advisories
+  из снимка не включают 15.5.28; это не подтверждает весь новый граф до установки и повторного audit.
+- Подготовлены задания `docs/prompts/stage-24.1-*-fixes.md`: точечные совместимые security-обновления,
+  проверка в изолированных копиях, без переустановки node_modules и сборки поверх пользовательских dev-процессов.
+- 24.1 frontend: Gemini обновил Next до 15.5.28, scoped PostCSS 8.5.32, Sharp разрешился в 0.35.5,
+  отключён неиспользуемый image optimizer. Куратор подтвердил diff/lockfile, совпадение временной копии с файлами,
+  TypeScript, 7/7 регрессий и оба npm audit=0. Smoke изолированного standalone: / и /login=200, /_next/image=404.
+- Для браузерной регрессии подготовлен `docs/prompts/stage-24.2-gemini-tester-frontend.md`;
+  куратор запустил отдельный standalone на http://127.0.0.1:38424, пользовательские :3002/:4000 не перезапускались.
+- Backend 24.1 ещё в работе. Старый body-parser не упал на исследованных payload: это не доказанная CVE-регрессия.
+  Sonnet передано дополнение `docs/prompts/stage-24.1-sonnet-finish-validation.md`:
+  завершить ограниченное исследование, вернуть финальные проверки и честно описать невоспроизведение.
+  Коммитов и выкладки этапа 24 нет.
+- Итог 24.1/24.2: оба исполнителя и браузерный отчёт приняты с ограничениями.
+  Куратор повторил backend tsc/build и Jest (20 наборов, 302/302), production audit: 4 moderate, без high/critical;
+  полный audit: 25 (включая 4 dev-only high). Лог прогона Sonnet Node 20 подтверждает tsc/build и 302/302.
+- Куратор проверил PNG/JSON/хеши тестера Next 15.5.28; browser-unmount BLOCKED, background throttling PARTIAL,
+  API замокан. До/после lockfile соответствует утверждённым обновлениям, production-код backend не менялся.
+- CVE body-parser по-прежнему не воспроизведён: принимается patched version по advisory и HTTP smoke/robustness,
+  не доказанный PoC. Подробности: `docs/security/stage-24-acceptance.md`.
+  До выкладки нужны подтверждение пользователя, бэкап и проверка свободного диска VPS. Коммитов этапа 24 нет.
+
 ### Этап 23 — защита входа и регистрации, выложен (2026-10-30)
 - Коммит приложения `2de3308`, отправлен в GitHub и выложен на kz-vps через deploy key, ветка mvp-baseline.
   Backend/frontend healthy, /api/health и /login — 200; PostgreSQL/Redis доступны, ИИ LIVE, Baileys переподключился.
