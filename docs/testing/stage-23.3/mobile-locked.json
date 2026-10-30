@@ -1,0 +1,38 @@
+{
+  "url": "http://localhost:3002/login",
+  "timestamp": "2026-10-30T05:55:57.794Z",
+  "cssViewport": {
+    "width": 390,
+    "height": 844,
+    "devicePixelRatio": 3
+  },
+  "physicalImageSize": {
+    "width": 1170,
+    "height": 2532
+  },
+  "scrollX": 0,
+  "scrollY": 223.5,
+  "scrollWidth": 390,
+  "clientWidth": 390,
+  "alertText": "Слишком много попыток. Повторите через 0:15.",
+  "submitDisabled": true,
+  "callsCount": 1,
+  "alertVisibleInViewport": true,
+  "submitVisibleInViewport": true,
+  "alertBoundingRect": {
+    "top": 692.5,
+    "bottom": 732,
+    "left": 24,
+    "right": 366,
+    "width": 342,
+    "height": 39.5
+  },
+  "submitBoundingRect": {
+    "top": 752,
+    "bottom": 796,
+    "left": 24,
+    "right": 366,
+    "width": 342,
+    "height": 44
+  }
+}

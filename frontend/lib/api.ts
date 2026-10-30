@@ -38,7 +38,11 @@ import type {
 } from './types';
 
 export class ApiError extends Error {
-  constructor(message: string, public readonly status: number) {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly retryAfterSeconds?: number,
+  ) {
     super(message);
     this.name = 'ApiError';
   }
@@ -109,6 +113,22 @@ async function refreshAccessToken(): Promise<string | null> {
   return refreshPromise;
 }
 
+function parsePositiveInteger(value: unknown): number | undefined {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && Number.isInteger(value) && value > 0
+      ? value
+      : undefined;
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (/^\d+$/.test(trimmed)) {
+      const num = Number(trimmed);
+      return Number.isSafeInteger(num) && num > 0 ? num : undefined;
+    }
+  }
+  return undefined;
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -134,15 +154,29 @@ async function request<T>(
       throw new ApiError('Недостаточно прав', 403);
     }
     const raw = await response.text().catch(() => '');
-    let data: { message?: string | string[] } = {};
+    let data: { message?: string | string[]; retryAfterSeconds?: unknown } = {};
     try {
-      data = JSON.parse(raw) as { message?: string | string[] };
+      data = JSON.parse(raw) as { message?: string | string[]; retryAfterSeconds?: unknown };
     } catch {
       // Keep the response body when the server returns plain text.
     }
-    const message = Array.isArray(data.message) ? data.message.join(', ') :
-      data.message || raw || `Ошибка ${response.status}`;
-    throw new ApiError(message, response.status);
+    const isAuthPath = path === '/api/auth/login' || path === '/api/auth/register';
+    const fallbackMessage = response.status === 503 && isAuthPath
+      ? 'Вход временно недоступен. Попробуйте позже.'
+      : (raw || `Ошибка ${response.status}`);
+    const message = Array.isArray(data.message)
+      ? data.message.join(', ')
+      : (data.message || fallbackMessage);
+
+    let retryAfterSeconds: number | undefined;
+    if (response.status === 429) {
+      retryAfterSeconds = parsePositiveInteger(data.retryAfterSeconds);
+      if (retryAfterSeconds === undefined) {
+        retryAfterSeconds = parsePositiveInteger(response.headers.get('Retry-After'));
+      }
+    }
+
+    throw new ApiError(message, response.status, retryAfterSeconds);
   }
 
   if (response.status === 204) return undefined as T;
@@ -152,14 +186,22 @@ async function request<T>(
 const body = (data: unknown): string => JSON.stringify(data);
 
 export const api = {
-  login: (email: string, password: string) => request<AuthResponse>('/api/auth/login', {
-    method: 'POST',
-    body: body({ email, password }),
-  }),
-  register: (email: string, password: string, organizationName: string) =>
+  login: (email: string, password: string, signal?: AbortSignal) =>
+    request<AuthResponse>('/api/auth/login', {
+      method: 'POST',
+      body: body({ email, password }),
+      signal,
+    }),
+  register: (
+    email: string,
+    password: string,
+    organizationName: string,
+    signal?: AbortSignal,
+  ) =>
     request<AuthResponse>('/api/auth/register', {
       method: 'POST',
       body: body({ email, password, organizationName }),
+      signal,
     }),
   logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
   me: () => request<User>('/api/auth/me'),

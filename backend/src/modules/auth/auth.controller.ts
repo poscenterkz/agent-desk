@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { RegisterDto, LoginDto } from './dto/register.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { AuthRateLimit, AuthRateLimitGuard } from './auth-rate-limit.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
 @Controller('api/auth')
@@ -10,6 +11,8 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
+  @AuthRateLimit('register')
+  @UseGuards(AuthRateLimitGuard)
   async register(
     @Body() dto: RegisterDto,
     @Res({ passthrough: true }) res: Response,
@@ -18,6 +21,8 @@ export class AuthController {
   }
 
   @Post('login')
+  @AuthRateLimit('login')
+  @UseGuards(AuthRateLimitGuard)
   async login(
     @Body() dto: LoginDto,
     @Res({ passthrough: true }) res: Response,

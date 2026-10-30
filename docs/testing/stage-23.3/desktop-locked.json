@@ -1,0 +1,14 @@
+{
+  "url": "http://localhost:3002/login",
+  "timestamp": "2026-10-30T05:55:02.601Z",
+  "innerWidth": 1440,
+  "innerHeight": 900,
+  "devicePixelRatio": 1,
+  "scrollX": 0,
+  "scrollY": 0,
+  "scrollWidth": 1440,
+  "clientWidth": 1440,
+  "alertText": "Слишком много попыток. Повторите через 0:12.",
+  "submitDisabled": true,
+  "callsCount": 1
+}
