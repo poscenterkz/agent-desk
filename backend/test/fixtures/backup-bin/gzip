@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# MOCK gzip: умеет падать/писать мусор, иначе настоящий gzip
+[ "${FAKE_GZIP_FAIL:-0}" = 1 ] && { cat >/dev/null; echo 'gzip: boom' >&2; exit 1; }
+[ "${FAKE_GZIP_GARBAGE:-0}" = 1 ] && [ "$1" = -c ] && { cat >/dev/null; echo 'not-a-gzip-stream'; exit 0; }
+PATH="$REAL_PATH" exec gzip "$@"

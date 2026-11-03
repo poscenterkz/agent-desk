@@ -315,7 +315,7 @@ export default function LoginPage() {
             </li>
           </ul>
         </div>
-        <p className="text-[13px] text-whatsapp-disconnected">MVP · локальная сборка</p>
+        <p className="text-[13px] text-whatsapp-disconnected">Agent Desk · MVP</p>
       </section>
       <section className="flex flex-1 items-center justify-center px-6 py-12">
         <form onSubmit={submit} className="flex w-full max-w-[400px] flex-col gap-5">
@@ -344,9 +344,11 @@ export default function LoginPage() {
               </button>
             ))}
           </div>
-          <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-tertiary">
+          <label htmlFor="login-email" className="flex flex-col gap-1.5 text-[13px] font-semibold text-tertiary">
             Email
             <Input
+              id="login-email"
+              name="email"
               type="email"
               placeholder="you@company.ru"
               required
@@ -355,9 +357,11 @@ export default function LoginPage() {
               onChange={e => setEmail(e.target.value)}
             />
           </label>
-          <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-tertiary">
+          <label htmlFor="login-password" className="flex flex-col gap-1.5 text-[13px] font-semibold text-tertiary">
             Пароль
             <Input
+              id="login-password"
+              name="password"
               type="password"
               placeholder="Минимум 8 символов"
               minLength={8}
@@ -368,12 +372,18 @@ export default function LoginPage() {
             />
           </label>
           {register && (
-            <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-tertiary">
+            <label
+              htmlFor="login-organization"
+              className="flex flex-col gap-1.5 text-[13px] font-semibold text-tertiary"
+            >
               Название организации
               <Input
+                id="login-organization"
+                name="organizationName"
                 placeholder="ООО «Ромашка»"
                 minLength={2}
                 required
+                autoComplete="organization"
                 value={organizationName}
                 onChange={e => setOrganizationName(e.target.value)}
               />

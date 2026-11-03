@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# MOCK age (настоящий age проверяется интеграционным скриптом): "шифрование" = заголовок + содержимое
+echo "$*" >> "${FAKE_LOG:-/dev/null}.age"
+[ "${FAKE_AGE_FAIL:-0}" = 1 ] && exit 1
+mode=enc; out=""; in=""
+while [ $# -gt 0 ]; do case "$1" in -d) mode=dec; shift ;; -r|-i) shift 2 ;; -o) out=$2; shift 2 ;; *) in=$1; shift ;; esac; done
+if [ $mode = enc ]; then { echo 'AGE-MOCK-HEADER'; cat "$in"; } > "$out"; else tail -n +2 "$in" > "$out"; fi

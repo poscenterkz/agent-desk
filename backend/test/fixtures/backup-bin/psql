@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# MOCK psql
+echo "$*" >> "${FAKE_LOG:-/dev/null}.psql"
+args="$*"
+case "$args" in
+  *pg_database*) if [ "${FAKE_DB_EXISTS:-0}" = 1 ]; then echo 1; fi ;;
+  *information_schema*) echo "${FAKE_TABLES:-2}" ;;
+  *) cat >/dev/null ;;
+esac

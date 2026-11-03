@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# MOCK pg_dump
+echo "$*" >> "${FAKE_LOG:-/dev/null}.pgdump"
+case "${FAKE_PGDUMP:-ok}" in
+  ok) printf -- '-- PostgreSQL database dump\nCREATE TABLE a(x int);\nCREATE TABLE b(y int);\n-- PostgreSQL database dump complete\n' ;;
+  fail) printf -- '-- PostgreSQL database dump\nCREATE TABLE a(x int);\n'; echo 'connection refused' >&2; exit 1 ;;
+  trunc) printf -- '-- PostgreSQL database dump\nCREATE TABLE a(x int);\n' ;;
+  slow) echo $$ > "${FAKE_LOG:-/dev/null}.pid"; printf -- '-- start\n'; exec sleep 30 ;;
+  hold) # МОК: фиксирует пересечение двух одновременно работающих дампов
+    if ! mkdir "${FAKE_LOG}.running" 2>/dev/null; then echo OVERLAP >> "${FAKE_LOG}.overlap"; fi
+    sleep 2; rmdir "${FAKE_LOG}.running" 2>/dev/null
+    printf -- '-- PostgreSQL database dump\nCREATE TABLE a(x int);\n-- PostgreSQL database dump complete\n' ;;
+esac

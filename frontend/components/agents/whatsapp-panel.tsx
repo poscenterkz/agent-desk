@@ -21,17 +21,70 @@ function formatPairingCode(code: string): string {
   return code;
 }
 
+export interface WhatsAppPanelState {
+  agentId?: string;
+  generation?: number;
+  connection: WhatsAppConnection | null;
+  loading: boolean;
+  error: string;
+}
+
+interface WhatsAppDataRecord {
+  ownerAgentId: string | null;
+  generation: number;
+  connection: WhatsAppConnection | null;
+  loading: boolean;
+  error: string;
+}
+
 export function WhatsAppPanel({
   agentId,
   readOnly = false,
+  onConnectionChange,
 }: {
   agentId?: string;
   readOnly?: boolean;
+  onConnectionChange?: (state: WhatsAppPanelState) => void;
 }) {
-  const [connection, setConnection] = useState<WhatsAppConnection | null>(null);
-  const [loading, setLoading] = useState(Boolean(agentId));
+  const prevAgentIdRef = useRef(agentId);
+  const agentGenerationRef = useRef(0);
+  const statusRequestIdRef = useRef(0);
+  const latestCompletedStatusRequestIdRef = useRef(0);
+  const pairingRequestIdRef = useRef(0);
+  const latestCompletedPairingRequestIdRef = useRef(0);
+  const activeOperationIdRef = useRef(0);
+  const activePairingOperationIdRef = useRef(0);
+
+  if (prevAgentIdRef.current !== agentId) {
+    prevAgentIdRef.current = agentId;
+    agentGenerationRef.current += 1;
+    statusRequestIdRef.current = 0;
+    latestCompletedStatusRequestIdRef.current = 0;
+    pairingRequestIdRef.current = 0;
+    latestCompletedPairingRequestIdRef.current = 0;
+    activeOperationIdRef.current = 0;
+    activePairingOperationIdRef.current = 0;
+  }
+
+  const [dataRecord, setDataRecord] = useState<WhatsAppDataRecord>(() => ({
+    ownerAgentId: agentId || null,
+    generation: agentGenerationRef.current,
+    connection: null,
+    loading: Boolean(agentId),
+    error: '',
+  }));
+
+  const isCurrentOwner = Boolean(
+    agentId &&
+    dataRecord.ownerAgentId === agentId &&
+    dataRecord.generation === agentGenerationRef.current,
+  );
+
+  const connection = isCurrentOwner ? dataRecord.connection : null;
+  const loading = isCurrentOwner ? dataRecord.loading : Boolean(agentId);
+  const error = isCurrentOwner ? dataRecord.error : '';
+
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [visible, setVisible] = useState(true);
   const [mockScanAvailable, setMockScanAvailable] = useState(true);
   const [disconnectConfirmOpen, setDisconnectConfirmOpen] = useState(false);
@@ -47,25 +100,86 @@ export function WhatsAppPanel({
   const panelTitleRef = useRef<HTMLHeadingElement>(null);
   const prevStatusRef = useRef<WhatsAppStatus | null>(null);
 
+  useEffect(() => {
+    setDataRecord({
+      ownerAgentId: agentId || null,
+      generation: agentGenerationRef.current,
+      connection: null,
+      loading: Boolean(agentId),
+      error: '',
+    });
+    setStableQr(null);
+    setBusy(false);
+    setPairingCode(null);
+    setPairingBusy(false);
+    setPhoneNumber('');
+    setPhoneError('');
+    setAnnouncement('');
+    return () => {
+      agentGenerationRef.current += 1;
+    };
+  }, [agentId]);
+
   const refresh = useCallback(async () => {
     if (!agentId) return;
+    const currentGen = agentGenerationRef.current;
+    const reqId = ++statusRequestIdRef.current;
     try {
       const result = await api.whatsappStatus(agentId);
-      setConnection(result);
+      if (agentGenerationRef.current !== currentGen) return;
+      if (reqId < latestCompletedStatusRequestIdRef.current) return;
+      latestCompletedStatusRequestIdRef.current = reqId;
+      setDataRecord({
+        ownerAgentId: agentId,
+        generation: currentGen,
+        connection: result,
+        loading: false,
+        error: '',
+      });
       if (result.qrCodeBase64) {
         setStableQr(result.qrCodeBase64);
       }
-      setError('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось загрузить статус WhatsApp');
+      if (agentGenerationRef.current !== currentGen) return;
+      if (reqId < latestCompletedStatusRequestIdRef.current) return;
+      latestCompletedStatusRequestIdRef.current = reqId;
+      setDataRecord({
+        ownerAgentId: agentId,
+        generation: currentGen,
+        connection: null,
+        loading: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Не удалось загрузить статус WhatsApp',
+      });
     } finally {
-      setLoading(false);
+      if (
+        agentGenerationRef.current === currentGen &&
+        reqId >= latestCompletedStatusRequestIdRef.current
+      ) {
+        setDataRecord(prev =>
+          prev.ownerAgentId === agentId && prev.generation === currentGen
+            ? { ...prev, loading: false }
+            : prev,
+        );
+      }
     }
   }, [agentId]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    onConnectionChange?.({
+      agentId,
+      generation: agentGenerationRef.current,
+      connection,
+      loading,
+      error,
+    });
+  }, [agentId, connection, loading, error, onConnectionChange]);
 
   useEffect(() => {
     const onVisibility = () => setVisible(document.visibilityState === 'visible');
@@ -108,73 +222,166 @@ export function WhatsAppPanel({
 
   async function connect() {
     if (!agentId) return;
+    const currentGen = agentGenerationRef.current;
+    const opId = ++activeOperationIdRef.current;
+    const reqId = ++statusRequestIdRef.current;
     setBusy(true);
-    setError('');
     try {
       const result = await api.connect(agentId);
-      setConnection(result);
+      if (agentGenerationRef.current !== currentGen) return;
+      if (reqId < latestCompletedStatusRequestIdRef.current) return;
+      latestCompletedStatusRequestIdRef.current = reqId;
+      setDataRecord({
+        ownerAgentId: agentId,
+        generation: currentGen,
+        connection: result,
+        loading: false,
+        error: '',
+      });
       if (result.qrCodeBase64) {
         setStableQr(result.qrCodeBase64);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось подключить WhatsApp');
+      if (agentGenerationRef.current !== currentGen) return;
+      if (reqId < latestCompletedStatusRequestIdRef.current) return;
+      latestCompletedStatusRequestIdRef.current = reqId;
+      setDataRecord(prev =>
+        prev.ownerAgentId === agentId && prev.generation === currentGen
+          ? {
+              ...prev,
+              error:
+                err instanceof Error
+                  ? err.message
+                  : 'Не удалось подключить WhatsApp',
+            }
+          : prev,
+      );
     } finally {
-      setBusy(false);
+      if (
+        agentGenerationRef.current === currentGen &&
+        activeOperationIdRef.current === opId
+      ) {
+        setBusy(false);
+      }
     }
   }
 
   async function mockScan() {
     if (!agentId || !mockScanAvailable) return;
+    const currentGen = agentGenerationRef.current;
+    const opId = ++activeOperationIdRef.current;
+    const reqId = ++statusRequestIdRef.current;
     setBusy(true);
-    setError('');
     try {
       const result = await api.mockScan(agentId);
+      if (agentGenerationRef.current !== currentGen) return;
+      if (reqId < latestCompletedStatusRequestIdRef.current) return;
+      latestCompletedStatusRequestIdRef.current = reqId;
       panelTitleRef.current?.focus({ preventScroll: true });
-      setConnection(result);
+      setDataRecord({
+        ownerAgentId: agentId,
+        generation: currentGen,
+        connection: result,
+        loading: false,
+        error: '',
+      });
     } catch (err) {
+      if (agentGenerationRef.current !== currentGen) return;
+      if (reqId < latestCompletedStatusRequestIdRef.current) return;
+      latestCompletedStatusRequestIdRef.current = reqId;
       if (err instanceof ApiError && err.status === 404) {
         setMockScanAvailable(false);
       } else {
-        const message = err instanceof Error
-          ? err.message
-          : 'Не удалось симулировать сканирование';
-        setError(message);
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Не удалось симулировать сканирование';
+        setDataRecord(prev =>
+          prev.ownerAgentId === agentId && prev.generation === currentGen
+            ? { ...prev, error: message }
+            : prev,
+        );
       }
     } finally {
-      setBusy(false);
+      if (
+        agentGenerationRef.current === currentGen &&
+        activeOperationIdRef.current === opId
+      ) {
+        setBusy(false);
+      }
     }
   }
 
   async function handleDisconnectConfirm() {
     if (!agentId) return;
+    const currentGen = agentGenerationRef.current;
+    const opId = ++activeOperationIdRef.current;
     setBusy(true);
-    setError('');
     try {
       await api.disconnect(agentId);
+      if (agentGenerationRef.current !== currentGen) return;
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось отключить WhatsApp');
+      if (agentGenerationRef.current !== currentGen) return;
+      setDataRecord(prev =>
+        prev.ownerAgentId === agentId && prev.generation === currentGen
+          ? {
+              ...prev,
+              error:
+                err instanceof Error
+                  ? err.message
+                  : 'Не удалось отключить WhatsApp',
+            }
+          : prev,
+      );
     } finally {
-      setBusy(false);
+      if (
+        agentGenerationRef.current === currentGen &&
+        activeOperationIdRef.current === opId
+      ) {
+        setBusy(false);
+      }
     }
   }
 
   async function requestPairingCode() {
     if (!agentId || !phoneNumber.trim()) return;
+    const currentGen = agentGenerationRef.current;
     const clean = phoneNumber.replace(/[\s()-]/g, '');
     if (!/^\+?[1-9]\d{7,14}$/.test(clean)) {
       setPhoneError('Введите номер в формате +79991234567');
       return;
     }
+    const opId = ++activePairingOperationIdRef.current;
+    const reqId = ++pairingRequestIdRef.current;
     setPairingBusy(true);
     setPhoneError('');
     try {
       const res = await api.pairingCode(agentId, clean);
+      if (agentGenerationRef.current !== currentGen) return;
+      if (reqId < latestCompletedPairingRequestIdRef.current) return;
+      latestCompletedPairingRequestIdRef.current = reqId;
       setPairingCode(res.code);
     } catch (err) {
-      setPhoneError(err instanceof Error ? err.message : 'Не удалось получить код');
+      if (agentGenerationRef.current !== currentGen) return;
+      if (reqId < latestCompletedPairingRequestIdRef.current) return;
+      latestCompletedPairingRequestIdRef.current = reqId;
+      setDataRecord(prev =>
+        prev.ownerAgentId === agentId && prev.generation === currentGen
+          ? {
+              ...prev,
+              error:
+                err instanceof Error ? err.message : 'Не удалось получить код',
+            }
+          : prev,
+      );
     } finally {
-      setPairingBusy(false);
+      if (
+        agentGenerationRef.current === currentGen &&
+        activePairingOperationIdRef.current === opId
+      ) {
+        setPairingBusy(false);
+      }
     }
   }
 
@@ -214,7 +421,7 @@ export function WhatsAppPanel({
       : '');
 
   return (
-    <aside className="flex min-w-0 flex-col gap-5">
+    <aside id="whatsapp-panel" className="flex min-w-0 flex-col gap-5">
       <div className="sr-only" aria-live="polite">
         {announcement}
       </div>

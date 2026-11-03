@@ -1,0 +1,106 @@
+# КАНДИДАТ CI (этап 35). Не активен: лежит вне .github. Куратор после review переносит в .github/workflows/ci.yml.
+# Первый проход: диагностическое сравнение Node 24 и 22; ни один шаг не скрывает падение.
+name: ci
+
+on:
+  # push только в рабочую ветку: default branch репозитория — master, а workflow_dispatch работает лишь для
+  # workflow, уже лежащего в default branch. Разрешённый пользователем push в mvp-baseline запускает проверки
+  # без merge в master и без деплоя. На других ветках первый запуск — через PR.
+  push:
+    branches: [mvp-baseline]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  backend:
+    name: backend (node ${{ matrix.node }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['24', '22']
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Фиктивное значение: Prisma generate/validate не подключается к БД. Тесты (моки) его не используют.
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci_unused?schema=public
+      CI: 'true'
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # actions/setup-node v7.1.0 (без cache на первом проходе: package-manager-cache: false явно)
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Versions
+        run: |
+          node --version
+          npm --version
+          bash --version | head -1
+          uname -sm
+      - name: npm ci
+        run: npm ci
+      - name: Prisma generate
+        run: ./node_modules/.bin/prisma generate
+      - name: Prisma validate
+        run: ./node_modules/.bin/prisma validate
+      - name: TypeScript
+        run: ./node_modules/.bin/tsc --noEmit --incremental false
+      - name: Jest (full, in band)
+        run: ./node_modules/.bin/jest --runInBand
+      # Build после проверок: не влияет на tsc/jest выше.
+      - name: Build
+        run: npm run build
+
+  frontend:
+    name: frontend (node ${{ matrix.node }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['24', '22']
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # actions/setup-node v7.1.0 (без cache на первом проходе: package-manager-cache: false явно)
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Versions
+        run: |
+          node --version
+          npm --version
+          uname -sm
+      - name: npm ci
+        run: npm ci
+      # tsconfig включает .next/types/**: tsc идёт до build, чтобы сгенерированные build-типы не влияли на него.
+      - name: TypeScript
+        run: ./node_modules/.bin/tsc --noEmit --incremental false
+      - name: Regression - auth form
+        run: node scripts/auth-form-regression.cjs
+      - name: Regression - agent readiness
+        run: node scripts/agent-readiness-regression.cjs
+      - name: Build
+        run: ./node_modules/.bin/next build

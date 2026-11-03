@@ -21,7 +21,8 @@ import { AgentScheduleSection } from './agent-schedule-section';
 import { AgentReplyModeSection } from './agent-reply-mode-section';
 import { AgentFollowupsSection } from './agent-followups-section';
 import { AgentReplyFilterSection } from './agent-reply-filter-section';
-import { WhatsAppPanel } from './whatsapp-panel';
+import { AgentReadinessCard } from './agent-readiness-card';
+import { WhatsAppPanel, type WhatsAppPanelState } from './whatsapp-panel';
 import { defaultAgent, normalizeAgent } from '@/lib/agent';
 import { ApiError, api } from '@/lib/api';
 import { useCurrentRole } from '@/lib/hooks/use-current-role';
@@ -283,6 +284,24 @@ export function AgentForm({ agentId }: { agentId?: string }) {
   const [modelsRevision, setModelsRevision] = useState(0);
   const [modelSearchOpen, setModelSearchOpen] = useState(false);
   const [modelSearch, setModelSearch] = useState('');
+  const [whatsappState, setWhatsAppState] = useState<WhatsAppPanelState>({
+    agentId,
+    generation: 0,
+    connection: null,
+    loading: Boolean(agentId),
+    error: '',
+  });
+  const prevAgentIdRef = useRef(agentId);
+  if (prevAgentIdRef.current !== agentId) {
+    prevAgentIdRef.current = agentId;
+    setWhatsAppState({
+      agentId,
+      generation: 0,
+      connection: null,
+      loading: Boolean(agentId),
+      error: '',
+    });
+  }
   const resetModelCredentialRef = useRef<string | null>(null);
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const dirty = JSON.stringify(agent) !== JSON.stringify(initial);
@@ -631,6 +650,39 @@ export function AgentForm({ agentId }: { agentId?: string }) {
           </div>
         )}
         {error && <div role="alert" className="rounded-control bg-error p-3 text-sm text-error-dark">{error}</div>}
+        {(() => {
+          const isMatching =
+            Boolean(agentId) && whatsappState.agentId === agentId;
+          const conn = isMatching ? whatsappState.connection : null;
+          const wLoading = isMatching
+            ? whatsappState.loading
+            : Boolean(agentId);
+          const wError = isMatching ? whatsappState.error : '';
+
+          return (
+            <AgentReadinessCard
+              agentId={agentId}
+              isSavedActive={Boolean(agentId) && initial.isActive}
+              savedModel={agentId ? initial.model : ''}
+              savedLlmCredentialId={agentId ? initial.llmCredentialId : null}
+              draftActive={agent.isActive}
+              draftModel={agent.model}
+              draftLlmCredentialId={agent.llmCredentialId}
+              hasUnsavedChanges={dirty}
+              isSaving={saving}
+              saveError={error}
+              llmCredentials={llmCredentials}
+              credentialsLoading={credentialsLoading}
+              credentialsError={credentialsLoadError}
+              whatsappConnection={conn}
+              whatsappLoading={wLoading}
+              whatsappError={wError}
+              agentLoading={loading}
+              agentError={loadError}
+              isOperator={isOperator}
+            />
+          );
+        })()}
         <fieldset disabled={isOperator} className="contents min-w-0">
         <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-5">
@@ -1185,7 +1237,12 @@ export function AgentForm({ agentId }: { agentId?: string }) {
               </label>
             </Card>
           </div>
-          <WhatsAppPanel agentId={agentId} readOnly={isOperator} />
+          <WhatsAppPanel
+            key={agentId || 'new'}
+            agentId={agentId}
+            readOnly={isOperator}
+            onConnectionChange={setWhatsAppState}
+          />
         </div>
         </fieldset>
       </form>

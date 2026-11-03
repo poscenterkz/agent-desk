@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# MOCK aws: S3 в виде каталога $FAKE_S3_DIR/<bucket>/<key>; метаданные в <key>.meta
+[ -n "${FAKE_LOG:-}" ] && echo "$*" >> "$FAKE_LOG.aws"
+D="$FAKE_S3_DIR"
+cnt="$D/.calls"; n=$(( $(cat "$cnt" 2>/dev/null || echo 0) + 1 )); echo $n > "$cnt"
+while [ "${1:-}" = --endpoint-url ] || [ "$1" = --region ] || [ "$1" = --cli-connect-timeout ] || [ "$1" = --cli-read-timeout ]; do shift 2; done
+cmd="$1 $2"; shift 2
+[ "${FAKE_AWS_FAIL:-}" = all ] && { echo 'An error occurred (500)' >&2; exit 1; }
+if [ -n "${FAKE_AWS_FAIL_FIRST:-}" ] && [ "$n" -le "$FAKE_AWS_FAIL_FIRST" ]; then exit 1; fi
+case "$cmd" in
+  "s3 cp")
+    src=$1; dst=$2; meta=""
+    [ "${FAKE_AWS_FAIL:-}" = upload ] && case "$dst" in s3://*) exit 1 ;; esac
+    [ "${FAKE_AWS_FAIL:-}" = manifest ] && case "$dst" in s3://*manifest.json) exit 1 ;; esac
+    shift 2; while [ $# -gt 0 ]; do case "$1" in --metadata) meta=${2#sha256=}; shift 2 ;; *) shift ;; esac; done
+    case "$dst" in
+      s3://*) p="$D/${dst#s3://}"; mkdir -p "$(dirname "$p")"; cp "$src" "$p"; echo "$meta" > "$p.meta" ;;
+      *) cp "$D/${src#s3://}" "$dst" ;;
+    esac ;;
+  "s3api head-object")
+    [ "${FAKE_AWS_FAIL:-}" = head ] && exit 1
+    while [ $# -gt 0 ]; do case "$1" in --bucket) b=$2; shift 2 ;; --key) k=$2; shift 2 ;; *) shift ;; esac; done
+    p="$D/$b/$k"; [ -f "$p" ] || exit 1
+    sum=$(cat "$p.meta"); [ "${FAKE_AWS_CORRUPT:-0}" = 1 ] && sum=deadbeef
+    printf '%s\t%s\n' "$(wc -c < "$p" | tr -d ' ')" "$sum" ;;
+  "s3api list-objects-v2")
+    while [ $# -gt 0 ]; do case "$1" in --bucket) b=$2; shift 2 ;; --prefix) pre=$2; shift 2 ;; *) shift ;; esac; done
+    out=""; [ -d "$D/$b" ] && while IFS= read -r f; do rel=${f#"$D/$b/"}; case "$rel" in "$pre"*) out="$out${out:+	}$rel" ;; esac; done < <(find "$D/$b" -type f ! -name '*.meta' | sort)
+    echo "${out:-None}" ;;
+  "s3api delete-object")
+    [ "${FAKE_AWS_FAIL:-}" = delete ] && exit 1
+    while [ $# -gt 0 ]; do case "$1" in --bucket) b=$2; shift 2 ;; --key) k=$2; shift 2 ;; *) shift ;; esac; done
+    rm -f "$D/$b/$k" "$D/$b/$k.meta" ;;
+  *) echo "mock aws: unsupported $cmd" >&2; exit 2 ;;
+esac

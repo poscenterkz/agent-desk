@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# МОК rm: FAKE_RM_FAIL=<подстрока> -> отказ, если среди аргументов есть путь с этой подстрокой
+if [ -n "${FAKE_RM_FAIL:-}" ]; then for a; do case "$a" in *"$FAKE_RM_FAIL"*) echo "rm: $a: Permission denied" >&2; exit 1 ;; esac; done; fi
+PATH="$REAL_PATH" exec rm "$@"

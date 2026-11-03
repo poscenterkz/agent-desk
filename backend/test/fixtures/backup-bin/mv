@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# MOCK mv: имитирует ошибку записи при переименовании в итоговый дамп
+for last; do :; done
+# FAKE_MV_FAIL: 1|dump -> итоговый дамп; sha -> .sha256; manifest -> manifest; FAKE_MV_FAIL_STATUS_AFTER=N -> status.json после N записей
+case "${FAKE_MV_FAIL:-0}" in 1|dump) case "$last" in *.sql.gz) exit 1 ;; esac ;; sha) case "$last" in *.sha256) exit 1 ;; esac ;; manifest) case "$last" in *.manifest.json) exit 1 ;; esac ;; esac
+if [ -n "${FAKE_MV_FAIL_STATUS_AFTER:-}" ]; then case "$last" in */status.json) c="$FAKE_LOG.statusmv"; n=$(( $(cat "$c" 2>/dev/null || echo 0) + 1 )); echo $n > "$c"; [ "$n" -gt "$FAKE_MV_FAIL_STATUS_AFTER" ] && exit 1 ;; esac; fi
+PATH="$REAL_PATH" exec mv "$@"

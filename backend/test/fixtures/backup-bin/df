@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# MOCK df: при FAKE_FREE_KB возвращает заданный объём свободного места
+if [ -n "${FAKE_FREE_KB:-}" ]; then printf 'Filesystem 1024-blocks Used Available Capacity Mounted\nx 100 1 %s 1%% /\n' "$FAKE_FREE_KB"; exit 0; fi
+PATH="$REAL_PATH" exec df "$@"

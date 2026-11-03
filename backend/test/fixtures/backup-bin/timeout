@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# MOCK timeout: FAKE_TIMEOUT=1 -> как истёкший тайм-аут (код 124) для aws
+shift
+[ "${FAKE_TIMEOUT:-0}" = 1 ] && [ "$(basename "$1")" = aws ] && exit 124
+exec "$@"
