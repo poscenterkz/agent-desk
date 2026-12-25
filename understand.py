@@ -170,15 +170,35 @@ def parse_period(text: str, today: date) -> Period | None:
     return None
 
 
+_ENDINGS = sorted("""ями ами ого его ому ему ыми ими иях ях ах ам ям ов ев ей ой ый ий ая яя ое ее ые ие
+    ую юю ия ию ии ью ом ем а я о е ы и у ю ь""".split(), key=len, reverse=True)
+_FILLERS = set("""по на за с со без в и не что чего как мы нам мне кто кому дай дайте покажи покажите открой
+    откройте сделай сформируй отчет отчеты список журнал""".split())
+
+
+def _stem(word: str) -> str:
+    """Отбрасывает окончание: распознаватель часто слышит «кассовая» вместо «кассовую»."""
+    for ending in _ENDINGS:
+        if word.endswith(ending) and len(word) - len(ending) >= 3:
+            return word[: -len(ending)]
+    return word
+
+
+def _stems(text: str) -> set[str]:
+    words = normalize(text).split()
+    return {_stem(w) for w in words if w not in _FILLERS} or {_stem(w) for w in words}
+
+
 def find_command(text: str, commands: list[dict]) -> dict | None:
-    """Побеждает самая длинная подошедшая фраза: «журнал чеков» важнее, чем «чеки»."""
-    padded = f" {normalize(text)} "
-    best: tuple[int, dict] | None = None
+    """Побеждает фраза, в которой совпало больше слов: «возвраты поставщикам» важнее, чем «возвраты»."""
+    heard = {_stem(w) for w in normalize(text).split()}
+    best: tuple[tuple[int, int], dict] | None = None
     for command in commands:
         for phrase in command["phrases"]:
-            phrase = normalize(phrase)
-            if f" {phrase} " in padded and (best is None or len(phrase) > best[0]):
-                best = (len(phrase), command)
+            stems = _stems(phrase)
+            score = (len(stems), sum(map(len, stems)))
+            if stems <= heard and (best is None or score > best[0]):
+                best = (score, command)
     return best[1] if best else None
 
 
@@ -217,4 +237,8 @@ def vocabulary(config: dict) -> list[str]:
             words.update(["третье", "третьего"])
         else:
             words.update([stem + "ое", stem + "ого"])
+    # В словаре модели часть слов записана через «ё», поэтому даём оба написания.
+    for plain, dotted in (("отчет", "отчёт"), ("расчет", "расчёт"), ("учет", "учёт"), ("четверт", "четвёрт"),
+                          ("продается", "продаётся")):
+        words.update([w.replace(plain, dotted) for w in words if plain in w])
     return sorted(words)

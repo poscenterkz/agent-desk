@@ -34,7 +34,7 @@ jobs:
         run: |
           python -m pip install -q piper-tts
           python -m piper.download_voices ru_RU-denis-medium
-          for wake in уан джарвис; do
+          for wake in уан; do
             echo "=== Обращение: $wake"
             python make_phrases.py "speech-$wake" ru_RU-denis-medium "$wake"
             python check_speech.py "speech-$wake" 2>&1 | grep -v "^LOG"

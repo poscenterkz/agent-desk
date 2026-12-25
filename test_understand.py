@@ -83,3 +83,14 @@ def test_every_phrase_opens_its_own_command():
     for command in CONFIG["commands"]:
         for phrase in command["phrases"]:
             assert understand("покажи " + phrase, CONFIG["commands"], TODAY).command["id"] == command["id"]
+
+
+@pytest.mark.parametrize("heard, command", [
+    ("покажи продажи поставщикам", "sales_suppliers"), ("покажи продажи кассира", "sales_staff"),
+    ("покажи расходные кассовая ордера", "cash_out"), ("покажи движение по банку", "bank"),
+    ("покажи товара без цен", "no_price"), ("покажи минуса остатки", "negative"),
+    ("покажи перемещение", "transfers"), ("покажи открой кассы", "cashier"),
+])
+def test_endings_heard_wrong(heard, command):
+    """Настоящие ошибки распознавания из проверки на слух."""
+    assert understand(heard, CONFIG["commands"], TODAY).command["id"] == command
