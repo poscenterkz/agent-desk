@@ -254,7 +254,7 @@ def parse(text: str, commands: list[dict], catalog: Catalog | None = None, opene
         request.command = command
         if not command.get("period"):
             request.period = None
-        elif not request.period:
+        elif not request.period and command["period"] != "own":  # own: форма сама знает свой период
             request.period = Period(today, today, "за сегодня")
         return request
     if opened and (guess := _guess(text)):

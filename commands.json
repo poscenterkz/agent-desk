@@ -43,7 +43,7 @@
     {"id": "transfers", "title": "Перемещение товаров", "kind": "journal", "period": true, "phrases": ["перемещения", "перемещение товаров"]},
     {"id": "inventory", "title": "Инвентаризация товаров", "kind": "journal", "period": true, "phrases": ["инвентаризация", "инвентаризацию", "ревизия", "ревизию"]},
     {"id": "writeoffs", "title": "Списание товаров", "kind": "journal", "period": true, "phrases": ["списания", "списание товаров"]},
-    {"id": "dashboard", "title": "Dashboard (ключевые показатели)", "kind": "tool", "period": false, "phrases": ["показатели", "ключевые показатели", "как дела"]},
+    {"id": "dashboard", "title": "Дашборд", "kind": "report", "period": "own", "phrases": ["дашборд", "дэшборд", "показатели", "ключевые показатели", "главные показатели", "как дела"]},
     {"id": "check", "title": "Экспресс проверка учета", "kind": "tool", "period": false, "phrases": ["проверь учет", "проверка учета", "ошибки учета", "проверь базу"]},
     {"id": "goods", "title": "Номенклатура", "kind": "catalog", "period": false, "phrases": ["номенклатура", "номенклатуру", "товары", "список товаров"]},
     {"id": "partners", "title": "Контрагенты", "kind": "catalog", "period": false, "phrases": ["контрагенты", "контрагентов", "поставщики", "список поставщиков"]},

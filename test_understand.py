@@ -148,3 +148,11 @@ def test_name_is_not_required_but_allowed():
 
 def test_misheard_month():
     assert parse("история цен за декадрь", CONFIG["commands"], today=TODAY).period.start == date(2026, 12, 1)
+
+
+def test_dashboard():
+    board = parse("покажи дашборд", CONFIG["commands"], CATALOG, None, TODAY)
+    assert board.command["id"] == "dashboard" and board.period is None
+    full = parse("дэшборд за прошлый месяц по складу центральный", CONFIG["commands"], CATALOG, None, TODAY)
+    assert full.period.start == date(2026, 11, 1) and full.options == ["filter=склад:Центральный склад"]
+    assert parse("магазин на абая", CONFIG["commands"], CATALOG, board.command, TODAY).options == ["filter=склад:Магазин на Абая"]

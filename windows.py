@@ -16,7 +16,7 @@ ACTIONS = {
     "close": rf"{_CLOSE}(?: это| этот| текущ\w*| активн\w*)? (?:окно|отчет|журнал|список|документ)",
     "next": r"(?:следующ\w*|друг\w*) окно", "previous": r"(?:предыдущ\w*|прошл\w*) окно",
     "minimize": r"сверн\w* (?:программ\w*|уан|ван|one|один эс)", "restore": r"(?:разверн\w*|покажи) (?:программ\w*|уан|ван|one)",
-    "print": r"печать|распечата\w*|напечата\w*|(?:на|отправ\w* на) печать",
+    "print": r"(?:печать|распечата\w*|напечата\w*|(?:на|отправ\w* на) печать)(?: отчет\w*)?",
 }
 _SAMPLES = {"закрой все окна": "close_all", "закрыть все окна": "close_all", "закрой все внутренние окна": "close_all",
             "закрыть все внутренние окна": "close_all", "закрой окно": "close", "закрыть окно": "close",
@@ -27,7 +27,7 @@ DONE = {"close_all": "Все окна закрыты.", "close": "Окно за�
 
 
 def window_action(text: str) -> str | None:
-    text = re.sub(r"^(?:пожалуйста|давай|а|ну) | (?:пожалуйста|отчет)$", "", normalize(text)) if text else ""
+    text = re.sub(r"^(?:пожалуйста|давай|а|ну) | пожалуйста$", "", normalize(text)) if text else ""
     for name, pattern in ACTIONS.items():
         if re.fullmatch(pattern, text):
             return name
