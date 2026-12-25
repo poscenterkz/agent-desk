@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from piper import PiperVoice
 
-folder, models = Path(sys.argv[1]), sys.argv[2:]
+folder, name, models = Path(sys.argv[1]), sys.argv[2], sys.argv[3:]
 folder.mkdir(parents=True, exist_ok=True)
 config = json.loads((Path(__file__).parent / "commands.json").read_text(encoding="utf-8"))
 PERIODS = ["за декабрь", "за сегодня", "за прошлую неделю", "за двадцать пятое ноября",
@@ -20,7 +20,7 @@ for model in models:
     for number, command in enumerate(config["commands"]):
         for phrase in command["phrases"][:2]:
             period = PERIODS[len(items) % len(PERIODS)] if command.get("period") else ""
-            text = f"уан, {phrase} {period}".strip()
+            text = f"{name}, {phrase} {period}".strip()
             raw = io.BytesIO()
             with wave.open(raw, "wb") as sound:
                 voice.synthesize_wav(text + ".", sound)

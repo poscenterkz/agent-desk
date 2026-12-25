@@ -65,7 +65,7 @@ def test_unknown_phrase_and_wrong_date():
 
 
 def test_wake_word():
-    names = CONFIG["wake_words"]
+    names = CONFIG
     assert after_wake_word("Уан, дай продажи", names) == "дай продажи"
     assert after_wake_word("дай продажи", names) is None
     assert after_wake_word("диван привезли", names) is None
@@ -88,15 +88,24 @@ def test_endings_heard_wrong(heard, command):
     assert understand(heard, CONFIG["commands"], TODAY).command["id"] == command
 
 
-@pytest.mark.parametrize("heard", ["уан продажи", "Ван, продажи", "вон продажи", "one продажи", "у ан продажи"])
+@pytest.mark.parametrize("heard", ["уан продажи", "Ван, продажи", "вон продажи", "one продажи", "у ан продажи", "фон продажи", "план продажи"])
 def test_wake_word_spelled_differently(heard):
-    assert after_wake_word(heard, CONFIG["wake_words"]) == "продажи"
+    assert after_wake_word(heard, CONFIG) == "продажи"
 
 
-@pytest.mark.parametrize("heard", ["он продажи закрыл", "она продажи закрыла", "диван продажи"])
+@pytest.mark.parametrize("heard", ["он продажи закрыл", "она продажи закрыла", "диван продажи", "она сказала остатки посмотреть", "он пошел в кассу", "продажи за декабрь",
+                                   "там товары без цен лежат на полке", "план работы на завтра"])
 def test_not_a_wake_word(heard):
-    assert after_wake_word(heard, CONFIG["wake_words"]) is None
+    assert after_wake_word(heard, CONFIG) is None
 
 
 def test_similar_word_is_accepted():
     assert understand("номинклатура", CONFIG["commands"], TODAY).command["id"] == "goods"
+
+
+@pytest.mark.parametrize("heard, command", [
+    ("средничек за прошлую неделю", "receipt_stats"), ("прайслист", "price_list"),
+    ("расходные кассовые ардера", "cash_out"), ("приходный кассовые ордеры завчера", "cash_in"),
+])
+def test_glued_and_misheard(heard, command):
+    assert understand(heard, CONFIG["commands"], TODAY).command["id"] == command

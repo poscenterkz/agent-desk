@@ -42,7 +42,8 @@ class Request:
 
 def normalize(text: str) -> str:
     text = text.lower().replace("ё", "е")
-    return re.sub(r"\s+", " ", re.sub(r"[^а-яa-z0-9 ]", " ", text)).strip()
+    text = re.sub(r"\s+", " ", re.sub(r"[^а-яa-z0-9 ]", " ", text)).strip()
+    return re.sub(r"\bза(?=(?:поза)?вчера\b|сегодня\b)", "за ", text)  # распознаватель сливает: «завчера»
 
 
 def _month_of(word: str) -> int | None:
@@ -190,44 +191,93 @@ def _stems(text: str) -> set[str]:
     return {_stem(w) for w in words if w not in _FILLERS} or {_stem(w) for w in words}
 
 
-def _similar(stem: str, heard: set[str]) -> bool:
-    return len(stem) >= 5 and any(
-        len(word) >= 5 and SequenceMatcher(None, stem, word).ratio() >= 0.8 for word in heard)
+def _ratio(first: str, second: str) -> float:
+    return SequenceMatcher(None, first, second, autojunk=False).ratio()
+
+
+def _likeness(stem: str, heard: set[str]) -> float:
+    if stem in heard:
+        return 1.0
+    if len(stem) < 5:
+        return 0.0
+    best = max((_ratio(stem, word) for word in heard if len(word) >= 5), default=0.0)
+    return best if best >= 0.8 else 0.0
+
+
+def _glued(phrase: list[str], words: list[str]) -> tuple[float, set[int]]:
+    """Сравнение без пробелов: «средничек» вместо «средний чек». Возвращает сходство и номера слов."""
+    target, best = "".join(phrase), (0.0, set())
+    if len(target) < 8:
+        return best
+    for size in range(1, len(phrase) + 2):
+        for i in range(len(words) - size + 1):
+            piece = "".join(words[i:i + size])
+            if abs(len(piece) - len(target)) <= 4 and (ratio := _ratio(target, piece)) > best[0]:
+                best = (ratio, set(range(i, i + size)))
+    return best if best[0] >= 0.85 else (0.0, set())
+
+
+def _match(text: str, commands: list[dict]) -> tuple[dict, set[int]] | None:
+    """Побеждает фраза, в которой совпало больше слов, а среди равных самая похожая."""
+    words = normalize(text).split()
+    heard = {_stem(w) for w in words}
+    best = None
+    for command in commands:
+        for phrase in command["phrases"]:
+            stems = _stems(phrase)
+            likeness, used = min(_likeness(s, heard) for s in stems), set()
+            if not likeness:
+                likeness, used = _glued(normalize(phrase).split(), words)
+            score = (len(stems), not used, likeness, sum(map(len, stems)))
+            if likeness and (best is None or score > best[0]):
+                best = (score, command, used)
+    return best[1:] if best else None
 
 
 def find_command(text: str, commands: list[dict]) -> dict | None:
-    """Побеждает фраза, в которой совпало больше слов: «возвраты поставщикам» важнее, чем «возвраты».
-
-    Сначала точные слова, и только если ничего не нашлось, похожие.
-    """
-    heard = {_stem(w) for w in normalize(text).split()}
-    for close in (False, True):
-        best: tuple[tuple[int, int], dict] | None = None
-        for command in commands:
-            for phrase in command["phrases"]:
-                stems = _stems(phrase)
-                score = (len(stems), sum(map(len, stems)))
-                fits = all(s in heard or close and _similar(s, heard) for s in stems)
-                if fits and (best is None or score > best[0]):
-                    best = (score, command)
-        if best:
-            return best[1]
-    return None
+    found = _match(text, commands)
+    return found[0] if found else None
 
 
-def after_wake_word(text: str, wake_words: list[str]) -> str | None:
-    """Возвращает часть фразы после обращения или None, если обращения не было.
+_PERIOD_WORD = re.compile(r"сегодня\w*|позавчера|вчера\w*|прошл\w+|предыдущ\w+|последн\w+|текущ\w+|эт\w+|недел\w+|"
+                          r"месяц\w*|квартал\w*|год\w*|дн\w+|день|двадцать|тридцать|\d+")
 
-    «Уан» в начале фразы распознаватель пишет по-разному: уан, ван, вон, уон, one, «у ан».
-    """
+
+def is_whole_command(text: str, commands: list[dict]) -> bool:
+    """Фраза состоит только из слов команды и периода. Обычный разговор так не выглядит."""
+    found = _match(text, commands)
+    if not found:
+        return False
+    known = {_stem(w) for c in commands for p in c["phrases"] for w in normalize(p).split()}
+    words = normalize(text).split()
+    strange = [w for i, w in enumerate(words) if not (
+        i in found[1] or w in _FILLERS or _PERIOD_WORD.fullmatch(w) or w in _COUNTS or _month_of(w)
+        or _ordinal(w) or _likeness(_stem(w), known))]
+    return len(strange) <= len(words) // 4
+
+
+_NAME = re.compile(r"(?:(?:ну|эй|так) )?(?:[ую][аоэ]н|в[ао]н|у [ао]н|one|van|wan)(?: |$)")
+# Так распознаватель пишет короткое «Уан»: он, фон, план, пон, улан, фонд. Это обычные слова,
+# поэтому после них принимаем только фразу, целиком похожую на команду.
+_LIKE_NAME = re.compile(r"(?!диван|экран|кран)(?=\w{1,5}\b)\w{0,3}[аоу]+р?[нм]?[дтьо]?(?: |$)")
+
+
+def after_wake_word(text: str, config: dict) -> str | None:
+    """Возвращает часть фразы после обращения или None, если обращения не было."""
     clean = normalize(text)
-    if match := re.match(r"(?:ну |эй |так )?(?:[увою]{1,2}[аоэ]н|у [ао]н|one|van|wan)(?: |$)", clean):
+    if match := _NAME.match(clean):
         return clean[match.end():]
     words = clean.split()
-    names = {normalize(w) for w in wake_words}
+    names = {normalize(w) for w in config["wake_words"]}
     for i, word in enumerate(words):
         if word in names:
             return " ".join(words[i + 1:])
+    if match := _LIKE_NAME.match(clean):
+        rest = clean[match.end():]
+        if rest and is_whole_command(rest, config["commands"]):
+            return rest
+        if not rest and match[0][-1] == "н":
+            return ""
     return None
 
 

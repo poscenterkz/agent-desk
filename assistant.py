@@ -27,7 +27,7 @@ class Assistant:
         text = normalize(text)
         if not text:
             return
-        command_text = after_wake_word(text, self.config["wake_words"])
+        command_text = after_wake_word(text, self.config)
         if command_text is None:
             if self.clock() > self.listening_until:
                 return

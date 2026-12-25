@@ -24,7 +24,7 @@ for item in json.loads((folder / "phrases.json").read_text(encoding="utf-8")):
     heard = " ".join(listener.feed(sound) + listener.flush())
     spent += time.perf_counter() - started
     sound_seconds += len(sound) / RATE
-    command = after_wake_word(heard, config["wake_words"])
+    command = after_wake_word(heard, config)
     try:
         request = understand(command, config["commands"], today) if command else None
     except ValueError:
