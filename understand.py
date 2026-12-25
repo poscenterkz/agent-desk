@@ -231,4 +231,15 @@ _NAME = re.compile(r"^(?:(?:ну|эй|так) )?(?:уан|ван|вон|уон|�
 
 def without_name(text: str) -> str:
     """Имя говорить не нужно, но если его сказали, команда всё равно должна сработать."""
-    return _NAME.sub("", normalize(text))
+    return " ".join(_fix_month(word) for word in _NAME.sub("", normalize(text)).split())
+
+
+_MONTH_WORDS = MONTH_NAMES + """января февраля марта апреля июня июля августа сентября октября ноября декабря""".split()
+
+
+def _fix_month(word: str) -> str:
+    """«декадрь» и «дикабрь» вместо «декабрь»."""
+    if len(word) < 6 or _month_of(word):
+        return word
+    ratio, month = max((_ratio(word, month), month) for month in _MONTH_WORDS)
+    return month if ratio >= 0.8 else word

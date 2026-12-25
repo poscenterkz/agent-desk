@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import date
+from difflib import SequenceMatcher
 
 from catalog import Catalog
 from understand import (_COUNTS, _month_of, _ordinal, Period, match_commands, normalize, parse_period, without_name)
@@ -103,7 +104,7 @@ def _options(phrase: _Phrase) -> list[str]:
         options.append("level=items")
     if phrase.take(rf"(?:с|{_ADD}) групп(?:ами|ы)|групп\w* и товар\w*|товар\w* по группам"):
         options.append("level=all")
-    if phrase.take(r"(?:только|одни|чисто)(?: по)? групп(?:ы|ам)(?: товар\w*)?|по группам(?: товар\w*)?"):
+    if phrase.take(r"(?:только|одни|чисто)(?: по)? групп\w{0,3}(?: товар\w*)?|по группам(?: товар\w*)?"):
         options.append("level=groups")
 
     order = None
@@ -120,7 +121,7 @@ def _options(phrase: _Phrase) -> list[str]:
 
     while found := phrase.take(rf"{_DEL}(?: группировк\w*)?(?: по)? (?P<f>{_DIMS})"):
         options.append("delgroup=" + ",".join(_fields(found["f"])))
-    while found := phrase.take(rf"{_ADD}(?: группировк\w*)?(?: по)? (?P<f>{_DIMS})"):
+    while found := phrase.take(rf"{_ADD}(?: в)?(?: группировк\w*)?(?: по)? (?P<f>{_DIMS})"):
         options.append("addgroup=" + ",".join(_fields(found["f"])))
     while found := phrase.take(rf"{_GROUPING}(?: по)? (?P<f>{_DIMS})"):
         options.append("group=" + ",".join(_fields(found["f"])))
@@ -185,6 +186,29 @@ def _take_names(phrase: _Phrase, catalog: Catalog, asked: bool) -> tuple[list[st
     return options, names, unknown
 
 
+def _known_phrases() -> list[str]:
+    fields = ["складам", "товарам", "сотрудникам", "кассирам", "клиентам", "поставщикам", "дням"]
+    sorts = ["сумме", "количеству", "прибыли", "наценке", "скидке", "себестоимости", "названию"]
+    result = ["только группы", "без групп", "группы и товары", "по алфавиту", "убери товары", "убери фильтры",
+              "все склады", "все товары", "сверни группы", "разверни группы", "сбрось настройки", "с документами",
+              "без документов"]
+    result += [f"сортировка по {x}{way}" for x in sorts for way in ("", " по возрастанию")]
+    return result + [f"{start} по {x}" for x in fields for start in ("группировка", "добавь группировку", "убери группировку")]
+
+
+_KNOWN = _known_phrases()
+
+
+def _guess(text: str) -> str | None:
+    """Короткую настройку могли расслышать неточно: «сортировка посуму», «по альфавиту». Берём самую похожую."""
+    glued = text.replace(" ", "")
+    if len(glued) < 7:
+        return None
+    ratio, phrase = max((SequenceMatcher(None, glued, known.replace(" ", ""), autojunk=False).ratio(), known)
+                        for known in _KNOWN)
+    return phrase if ratio >= 0.8 else None
+
+
 def _rest(text: str, catalog: Catalog, today: date) -> tuple[Request, list[str]]:
     phrase = _Phrase(text)
     asked = bool(_ASKED.search(text))
@@ -233,6 +257,8 @@ def parse(text: str, commands: list[dict], catalog: Catalog | None = None, opene
         elif not request.period:
             request.period = Period(today, today, "за сегодня")
         return request
+    if opened and (guess := _guess(text)):
+        return _rest(guess, Catalog(), today)[0]
     if problem:
         raise problem
     return None

@@ -109,6 +109,8 @@ SALES = CONFIG["commands"][0]
     ("магазин два", ["filter=склад:Магазин 2"]), ("товар парламент", ["filter=товар:Сигареты Parliament Aqua"]),
     ("все склады", ["clear=склад"]), ("убери фильтр по складу", ["clear=склад"]), ("убери фильтры", ["clear=all"]),
     ("с документами", ["detail=1"]), ("сверни", ["fold=1"]), ("разверни", ["fold=0"]), ("сбрось настройки", ["reset"]),
+    ("сортировка посуму", ["sort=сумма:desc"]), ("по альфавиту", ["sort=название:asc"]),
+    ("группировка по слодам", ["group=склад"]), ("бес групп", ["level=items"]),
 ])
 def test_open_report_is_adjusted(text, options):
     request = parse(text, CONFIG["commands"], CATALOG, SALES, TODAY)
@@ -135,10 +137,14 @@ def test_unclear_names():
 
 @pytest.mark.parametrize("opened", [None, SALES])
 @pytest.mark.parametrize("text", ["он закрыл продажи и ушел домой", "касса", "хлеб привезли вчера", "привет как дела у тебя",
-                                  "там товары без цен лежат на полке", "план работы на завтра", "позови кассира"])
+                                  "там товары без цен лежат на полке", "план работы на завтра", "позови кассира", "по товарищески", "только группа поддержки"])
 def test_ordinary_talk_is_ignored(text, opened):
     assert parse(text, CONFIG["commands"], CATALOG, opened, TODAY) is None
 
 
 def test_name_is_not_required_but_allowed():
     assert parse("уан продажи", CONFIG["commands"], today=TODAY).command["id"] == "sales"
+
+
+def test_misheard_month():
+    assert parse("история цен за декадрь", CONFIG["commands"], today=TODAY).period.start == date(2026, 12, 1)
