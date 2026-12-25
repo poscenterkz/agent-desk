@@ -19,32 +19,37 @@ jobs:
         with:
           python-version: "3.11"
       - name: Установить зависимости
-        run: python -m pip install vosk==0.3.45 sounddevice pyinstaller pytest numpy
+        run: python -m pip install sherpa-onnx sounddevice pyinstaller pytest numpy
       - name: Проверки
         run: python -m pytest -q
       - name: Модель распознавания речи
         shell: bash
         run: |
-          curl -fsSL --retry 5 -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
-          python -m zipfile -e model.zip .
-          mv vosk-model-small-ru-0.22 model
+          from=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
+          name=sherpa-onnx-nemo-ctc-giga-am-v3-russian-2025-12-16
+          curl -fsSL --retry 5 -o model.tar.bz2 $from/$name.tar.bz2
+          python -c "import tarfile; tarfile.open('model.tar.bz2').extractall('unpacked', filter='data')"
+          ls -laR unpacked
+          mkdir model
+          cp unpacked/$name/model.int8.onnx unpacked/$name/tokens.txt model/
+          cp unpacked/$name/LICENSE* model/ || true
+          curl -fsSL --retry 5 -o model/silero_vad.onnx $from/silero_vad.onnx
       - name: Проверка на слух
-        continue-on-error: true
         shell: bash
         run: |
           python -m pip install -q piper-tts
-          python -m piper.download_voices ru_RU-denis-medium
-          for wake in уан; do
-            echo "=== Обращение: $wake"
-            python make_phrases.py "speech-$wake" ru_RU-denis-medium "$wake"
-            python check_speech.py "speech-$wake" 2>&1 | grep -v "^LOG"
-          done
+          voices="ru_RU-denis-medium ru_RU-dmitri-medium ru_RU-irina-medium ru_RU-ruslan-medium"
+          python -m piper.download_voices $voices
+          python make_phrases.py speech-check $(for v in $voices; do echo $v.onnx; done)
+          python check_speech.py speech-check
       - name: Собрать программу
-        run: pyinstaller --noconfirm --noconsole --name OneVoice --collect-all vosk --collect-all _sounddevice_data --add-data "model;model" --add-data "commands.json;." app.py
-      - name: Проверить собранную программу
+        run: pyinstaller --noconfirm --noconsole --name OneVoice --collect-all sherpa_onnx --collect-all _sounddevice_data --add-data "model;model" --add-data "commands.json;." app.py
+      - name: Проверить собранную программу в папке с русским именем
         shell: pwsh
         run: |
-          $p = Start-Process dist\OneVoice\OneVoice.exe -ArgumentList '--self-test' -PassThru
+          Copy-Item -Recurse dist\OneVoice "$env:RUNNER_TEMP\Проверка голоса"
+          $wav = (Resolve-Path speech-check\0.wav).Path
+          $p = Start-Process "$env:RUNNER_TEMP\Проверка голоса\OneVoice.exe" -ArgumentList '--self-test', $wav -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Программа зависла' }
           if ($p.ExitCode -ne 0) { throw "Код выхода $($p.ExitCode)" }
       - uses: actions/upload-artifact@v4

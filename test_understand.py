@@ -9,7 +9,6 @@ from understand import (
     after_wake_word,
     parse_period,
     understand,
-    vocabulary,
 )
 
 CONFIG = json.loads((Path(__file__).parent / "commands.json").read_text(encoding="utf-8"))
@@ -72,13 +71,6 @@ def test_wake_word():
     assert after_wake_word("диван привезли", names) is None
 
 
-def test_every_command_word_is_in_vocabulary():
-    known = set(vocabulary(CONFIG))
-    for command in CONFIG["commands"]:
-        for phrase in command["phrases"]:
-            assert set(phrase.split()) <= known
-
-
 def test_every_phrase_opens_its_own_command():
     for command in CONFIG["commands"]:
         for phrase in command["phrases"]:
@@ -94,3 +86,17 @@ def test_every_phrase_opens_its_own_command():
 def test_endings_heard_wrong(heard, command):
     """Настоящие ошибки распознавания из проверки на слух."""
     assert understand(heard, CONFIG["commands"], TODAY).command["id"] == command
+
+
+@pytest.mark.parametrize("heard", ["уан продажи", "Ван, продажи", "вон продажи", "one продажи", "у ан продажи"])
+def test_wake_word_spelled_differently(heard):
+    assert after_wake_word(heard, CONFIG["wake_words"]) == "продажи"
+
+
+@pytest.mark.parametrize("heard", ["он продажи закрыл", "она продажи закрыла", "диван продажи"])
+def test_not_a_wake_word(heard):
+    assert after_wake_word(heard, CONFIG["wake_words"]) is None
+
+
+def test_similar_word_is_accepted():
+    assert understand("номинклатура", CONFIG["commands"], TODAY).command["id"] == "goods"

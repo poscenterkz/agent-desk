@@ -5,6 +5,7 @@ import calendar
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
+from difflib import SequenceMatcher
 
 MONTHS = [
     ("январ",), ("феврал",), ("март",), ("апрел",), ("май", "мая", "мае"), ("июн",),
@@ -189,22 +190,40 @@ def _stems(text: str) -> set[str]:
     return {_stem(w) for w in words if w not in _FILLERS} or {_stem(w) for w in words}
 
 
+def _similar(stem: str, heard: set[str]) -> bool:
+    return len(stem) >= 5 and any(
+        len(word) >= 5 and SequenceMatcher(None, stem, word).ratio() >= 0.8 for word in heard)
+
+
 def find_command(text: str, commands: list[dict]) -> dict | None:
-    """Побеждает фраза, в которой совпало больше слов: «возвраты поставщикам» важнее, чем «возвраты»."""
+    """Побеждает фраза, в которой совпало больше слов: «возвраты поставщикам» важнее, чем «возвраты».
+
+    Сначала точные слова, и только если ничего не нашлось, похожие.
+    """
     heard = {_stem(w) for w in normalize(text).split()}
-    best: tuple[tuple[int, int], dict] | None = None
-    for command in commands:
-        for phrase in command["phrases"]:
-            stems = _stems(phrase)
-            score = (len(stems), sum(map(len, stems)))
-            if stems <= heard and (best is None or score > best[0]):
-                best = (score, command)
-    return best[1] if best else None
+    for close in (False, True):
+        best: tuple[tuple[int, int], dict] | None = None
+        for command in commands:
+            for phrase in command["phrases"]:
+                stems = _stems(phrase)
+                score = (len(stems), sum(map(len, stems)))
+                fits = all(s in heard or close and _similar(s, heard) for s in stems)
+                if fits and (best is None or score > best[0]):
+                    best = (score, command)
+        if best:
+            return best[1]
+    return None
 
 
 def after_wake_word(text: str, wake_words: list[str]) -> str | None:
-    """Возвращает часть фразы после обращения или None, если обращения не было."""
-    words = normalize(text).split()
+    """Возвращает часть фразы после обращения или None, если обращения не было.
+
+    «Уан» в начале фразы распознаватель пишет по-разному: уан, ван, вон, уон, one, «у ан».
+    """
+    clean = normalize(text)
+    if match := re.match(r"(?:ну |эй |так )?(?:[увою]{1,2}[аоэ]н|у [ао]н|one|van|wan)(?: |$)", clean):
+        return clean[match.end():]
+    words = clean.split()
     names = {normalize(w) for w in wake_words}
     for i, word in enumerate(words):
         if word in names:
@@ -221,24 +240,3 @@ def understand(text: str, commands: list[dict], today: date | None = None) -> Re
     if command.get("period"):
         period = parse_period(text, today) or Period(today, today, "за сегодня")
     return Request(command, period)
-
-
-def vocabulary(config: dict) -> list[str]:
-    """Все слова, которые должен знать распознаватель. Чем их меньше, тем точнее он слышит."""
-    words: set[str] = set()
-    for phrase in config["wake_words"] + [p for c in config["commands"] for p in c["phrases"]]:
-        words.update(normalize(phrase).split())
-    words.update(["дай", "дайте", "покажи", "покажите", "открой", "откройте", "сделай", "сформируй", "мне", "нам", "отчет", "отчеты", "по", "за", "с", "со", "на", "и", "в", "журнал", "список", "сколько", "какая", "какие", "мы", "сегодня", "сегодняшний", "вчера", "вчерашний", "позавчера", "день", "дня", "дней", "неделя", "неделю", "недели", "месяц", "месяца", "год", "года", "квартал", "этот", "эту", "это", "этого", "текущий", "прошлый", "прошлую", "прошлого", "предыдущий", "последние", "последний", "два", "три", "четыре", "пять", "шесть", "семь", "десять", "четырнадцать", "тридцать", "девяносто", "двадцать"])
-    for name in MONTH_NAMES:
-        words.add(name)
-    words.update(["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"])
-    for stem in list(_UNITS) + list(_TEENS):
-        if stem == "трет":
-            words.update(["третье", "третьего"])
-        else:
-            words.update([stem + "ое", stem + "ого"])
-    # В словаре модели часть слов записана через «ё», поэтому даём оба написания.
-    for plain, dotted in (("отчет", "отчёт"), ("расчет", "расчёт"), ("учет", "учёт"), ("четверт", "четвёрт"),
-                          ("продается", "продаётся")):
-        words.update([w.replace(plain, dotted) for w in words if plain in w])
-    return sorted(words)

@@ -11,4 +11,4 @@
 
 Готовую программу собирает GitHub Actions: вкладка Actions, последняя сборка, файл OneVoice.
 
-Распознавание речи: [Vosk](https://alphacephei.com/vosk/), модель `vosk-model-small-ru-0.22`, лицензия Apache 2.0.
+Распознавание речи: `speech.py`, модель [GigaAM v3](https://github.com/salute-developers/GigaAM) (MIT) через [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), конец фразы определяет Silero VAD (MIT).
