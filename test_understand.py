@@ -4,12 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from understand import (
-    UnknownDate,
-    after_wake_word,
-    parse_period,
-    understand,
-)
+from catalog import Ambiguous, Catalog, Item
+from phrase import NotFound, parse
+from understand import UnknownDate, parse_period
 
 CONFIG = json.loads((Path(__file__).parent / "commands.json").read_text(encoding="utf-8"))
 TODAY = date(2026, 12, 25)  # пятница
@@ -36,7 +33,7 @@ TODAY = date(2026, 12, 25)  # пятница
     ("продажи за прошлый квартал", "sales", (2026, 7, 1), (2026, 9, 30)),
 ])
 def test_command_and_period(text, command, start, end):
-    request = understand(text, CONFIG["commands"], TODAY)
+    request = parse(text, CONFIG["commands"], today=TODAY)
     assert request.command["id"] == command
     assert (request.period.start, request.period.end) == (date(*start), date(*end))
 
@@ -54,27 +51,20 @@ def test_month_ahead_means_last_year():
     ("покажи список поставщиков", "partners"), ("что заказать", "autoorder"), ("покажи минусовые остатки", "negative"), ("что заканчивается", "ending"),
 ])
 def test_commands_without_period(text, command):
-    request = understand(text, CONFIG["commands"], TODAY)
+    request = parse(text, CONFIG["commands"], today=TODAY)
     assert request.command["id"] == command and request.period is None
 
 
 def test_unknown_phrase_and_wrong_date():
-    assert understand("какая сегодня погода", CONFIG["commands"], TODAY) is None
+    assert parse("какая сегодня погода", CONFIG["commands"], today=TODAY) is None
     with pytest.raises(UnknownDate):
-        understand("продажи за тридцать первое ноября", CONFIG["commands"], TODAY)
-
-
-def test_wake_word():
-    names = CONFIG
-    assert after_wake_word("Уан, дай продажи", names) == "дай продажи"
-    assert after_wake_word("дай продажи", names) is None
-    assert after_wake_word("диван привезли", names) is None
+        parse("продажи за тридцать первое ноября", CONFIG["commands"], today=TODAY)
 
 
 def test_every_phrase_opens_its_own_command():
     for command in CONFIG["commands"]:
         for phrase in command["phrases"]:
-            assert understand("покажи " + phrase, CONFIG["commands"], TODAY).command["id"] == command["id"]
+            assert parse("покажи " + phrase, CONFIG["commands"], today=TODAY).command["id"] == command["id"]
 
 
 @pytest.mark.parametrize("heard, command", [
@@ -85,22 +75,11 @@ def test_every_phrase_opens_its_own_command():
 ])
 def test_endings_heard_wrong(heard, command):
     """Настоящие ошибки распознавания из проверки на слух."""
-    assert understand(heard, CONFIG["commands"], TODAY).command["id"] == command
-
-
-@pytest.mark.parametrize("heard", ["уан продажи", "Ван, продажи", "вон продажи", "one продажи", "у ан продажи", "фон продажи", "план продажи"])
-def test_wake_word_spelled_differently(heard):
-    assert after_wake_word(heard, CONFIG) == "продажи"
-
-
-@pytest.mark.parametrize("heard", ["он продажи закрыл", "она продажи закрыла", "диван продажи", "она сказала остатки посмотреть", "он пошел в кассу", "продажи за декабрь",
-                                   "там товары без цен лежат на полке", "план работы на завтра"])
-def test_not_a_wake_word(heard):
-    assert after_wake_word(heard, CONFIG) is None
+    assert parse(heard, CONFIG["commands"], today=TODAY).command["id"] == command
 
 
 def test_similar_word_is_accepted():
-    assert understand("номинклатура", CONFIG["commands"], TODAY).command["id"] == "goods"
+    assert parse("номинклатура", CONFIG["commands"], today=TODAY).command["id"] == "goods"
 
 
 @pytest.mark.parametrize("heard, command", [
@@ -108,4 +87,58 @@ def test_similar_word_is_accepted():
     ("расходные кассовые ардера", "cash_out"), ("приходный кассовые ордеры завчера", "cash_in"),
 ])
 def test_glued_and_misheard(heard, command):
-    assert understand(heard, CONFIG["commands"], TODAY).command["id"] == command
+    assert parse(heard, CONFIG["commands"], today=TODAY).command["id"] == command
+
+
+NAMES = {"склад": ["Центральный склад", "Магазин на Абая", "Магазин 1", "Магазин 2"],
+         "группа": ["Бытовая химия", "Бакалея", "Сигареты", "Напитки", "Хлеб"],
+         "товар": ["Coca-Cola 0,5 л", "Coca-Cola 1 л", "Сигареты Parliament Aqua", "Сахар весовой"],
+         "контрагент": ["ТОО Ромашка"], "сотрудник": ["Иванова Алия"]}
+CATALOG = Catalog([Item(kind, name, name) for kind, names in NAMES.items() for name in names])
+SALES = CONFIG["commands"][0]
+
+
+@pytest.mark.parametrize("text, options", [
+    ("группировка по сотрудникам и дням", ["group=сотрудник,день"]), ("по складам", ["group=склад"]),
+    ("добавь группировку по складам", ["addgroup=склад"]), ("убери товары", ["delgroup=товар"]),
+    ("только группы", ["level=groups"]), ("выведи только группы", ["level=groups"]), ("без групп", ["level=items"]),
+    ("отсортируй по количеству", ["sort=количество:desc"]), ("по алфавиту", ["sort=название:asc"]),
+    ("сортировка по прибыли по возрастанию", ["sort=наценка:asc"]),
+    ("чисто показать химию", ["filter=группа:Бытовая химия"]), ("бакалею", ["filter=группа:Бакалея"]),
+    ("покажи сигареты", ["filter=группа:Сигареты"]), ("по складу центральный", ["filter=склад:Центральный склад"]),
+    ("магазин два", ["filter=склад:Магазин 2"]), ("товар парламент", ["filter=товар:Сигареты Parliament Aqua"]),
+    ("все склады", ["clear=склад"]), ("убери фильтр по складу", ["clear=склад"]), ("убери фильтры", ["clear=all"]),
+    ("с документами", ["detail=1"]), ("сверни", ["fold=1"]), ("разверни", ["fold=0"]), ("сбрось настройки", ["reset"]),
+])
+def test_open_report_is_adjusted(text, options):
+    request = parse(text, CONFIG["commands"], CATALOG, SALES, TODAY)
+    assert request.command is None and request.options == options
+
+
+def test_period_of_open_report():
+    request = parse("а теперь за прошлый месяц", CONFIG["commands"], CATALOG, SALES, TODAY)
+    assert request.command is None and request.period.start == date(2026, 11, 1)
+
+
+def test_everything_in_one_phrase():
+    request = parse("покажи продажи за ноябрь по складу центральный группа химия", CONFIG["commands"], CATALOG, None, TODAY)
+    assert request.command["id"] == "sales" and request.period.start == date(2026, 11, 1)
+    assert request.names == ["Центральный склад", "Бытовая химия"]
+
+
+def test_unclear_names():
+    with pytest.raises(Ambiguous):
+        parse("товар кока кола", CONFIG["commands"], CATALOG, SALES, TODAY)
+    with pytest.raises(NotFound):
+        parse("склад неизвестный", CONFIG["commands"], CATALOG, SALES, TODAY)
+
+
+@pytest.mark.parametrize("opened", [None, SALES])
+@pytest.mark.parametrize("text", ["он закрыл продажи и ушел домой", "касса", "хлеб привезли вчера", "привет как дела у тебя",
+                                  "там товары без цен лежат на полке", "план работы на завтра", "позови кассира"])
+def test_ordinary_talk_is_ignored(text, opened):
+    assert parse(text, CONFIG["commands"], CATALOG, opened, TODAY) is None
+
+
+def test_name_is_not_required_but_allowed():
+    assert parse("уан продажи", CONFIG["commands"], today=TODAY).command["id"] == "sales"

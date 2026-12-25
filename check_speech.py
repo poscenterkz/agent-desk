@@ -1,41 +1,48 @@
-"""Проверка на слух: команды произносит синтезатор, программа должна понять и команду, и период.
+"""Проверка на слух: фразы произносит синтезатор, программа должна понять их так же, как написанный текст.
 
 Запуск: python check_speech.py папка (записи готовит make_phrases.py). В программу синтезатор не входит.
 """
 import json
 import sys
-import time
 from collections import Counter
-from datetime import date
 from pathlib import Path
 
 from app import load_config
-from speech import RATE, Listener, read_wav
-from understand import after_wake_word, parse_period, understand
+from catalog import Catalog, Item
+from phrase import parse
+from speech import Listener, read_wav
+
+NAMES = {"склад": ["Центральный склад", "Магазин на Абая", "Магазин 1", "Магазин 2"],
+         "группа": ["Бытовая химия", "Бакалея", "Сигареты", "Напитки", "Молочная продукция", "Хлеб"],
+         "товар": ["Сахар весовой", "Сигареты Parliament Aqua", "Coca-Cola 0,5 л"],
+         "контрагент": ["ТОО Ромашка", "ИП Иванов"], "сотрудник": ["Иванова Алия"]}
 
 folder = Path(sys.argv[1]).resolve()
-config, today = load_config(), date.today()
+commands = load_config()["commands"]
+catalog = Catalog([Item(kind, name, name) for kind, names in NAMES.items() for name in names])
+
+
+def understood(text: str, kind: str):
+    try:
+        return parse(text, commands, catalog, commands[0] if kind == "tune" else None)
+    except ValueError as error:
+        return str(error)
+
+
 listener = Listener()
 good, total = Counter(), Counter()
-spent = sound_seconds = 0.0
 for item in json.loads((folder / "phrases.json").read_text(encoding="utf-8")):
     sound = read_wav(str(folder / item["file"]))
-    started = time.perf_counter()
     heard = " ".join(listener.feed(sound) + listener.flush())
-    spent += time.perf_counter() - started
-    sound_seconds += len(sound) / RATE
-    command = after_wake_word(heard, config)
-    try:
-        request = understand(command, config["commands"], today) if command else None
-    except ValueError:
-        request = None
-    ok = request is not None and request.command["id"] == item["id"]
-    if ok and item["period"]:
-        ok = request.period == parse_period(item["period"], today)
-    total[item["voice"]] += 1
-    good[item["voice"]] += ok
+    wanted, got = understood(item["text"], item["kind"]), understood(heard, item["kind"])
+    if wanted is None or isinstance(wanted, str):
+        sys.exit(f"Ошибка в самой проверке: {item['text']}: {wanted}")
+    ok = got == wanted
+    for key in (item["voice"], "Открыть" if item["kind"] == "open" else "Настроить"):
+        total[key] += 1
+        good[key] += ok
     if not ok:
-        print(f"НЕ ПОНЯЛ  {item['voice']}  сказано: {item['text']}  |  услышано: {heard}")
-for voice in total:
-    print(f"{voice}: {good[voice]} из {total[voice]}")
-print(f"Понято {sum(good.values())} из {sum(total.values())}, на секунду звука {spent / sound_seconds:.2f} с")
+        result = "молчит" if got is None else got if isinstance(got, str) else "ДРУГОЕ ДЕЙСТВИЕ"
+        print(f"НЕ ПОНЯЛ {item['voice'][6:-7]} | {item['text']} | услышано: {heard} | {result}")
+for key in total:
+    print(f"ИТОГ {key}: {good[key]} из {total[key]}")

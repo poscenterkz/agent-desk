@@ -27,48 +27,48 @@ class FakeOne(threading.Thread):
             time.sleep(0.01)
 
 
-def make(folder, now=None):
-    said, now = [], now or [0.0]
-    bot = Assistant(CONFIG, OneBridge(folder), lambda kind, text: said.append((kind, text)),
-                    clock=lambda: now[0], today=lambda: date(2026, 12, 25))
-    return bot, said, now
+def make(folder):
+    said = []
+    bot = Assistant(CONFIG, OneBridge(folder), lambda kind, text: said.append((kind, text)), today=lambda: date(2026, 12, 25))
+    return bot, said
 
 
-def test_full_path(tmp_path):
-    bot, said, _ = make(tmp_path)
-    one = FakeOne(tmp_path); one.start()
-    bot.hear("уан дай мне продажи за декабрь"); one.join()
-    assert one.got[1:5] == ["sales", "report", "20261201", "20261231"]
-    assert said == [("done", "Продажи и валовая прибыль за декабрь на экране.")]
+def run(bot, folder, text, reply="OK"):
+    one = FakeOne(folder, reply); one.start()
+    bot.hear(text); one.join()
+    return [line for line in one.got[1:] if line]
 
 
-def test_name_first_then_command(tmp_path):
-    bot, said, _ = make(tmp_path)
-    one = FakeOne(tmp_path); one.start()
-    bot.hear("уан"); bot.hear("открой журнал кассовых смен"); one.join()
-    assert [kind for kind, _ in said] == ["listening", "done"] and one.got[1] == "shifts"
+def test_open_then_adjust(tmp_path):
+    (tmp_path / "catalog.txt").write_text("\ufeffсклад\tid-1\tЦентральный\nгруппа\tid-2\tБакалея\n", encoding="utf-8")
+    bot, said = make(tmp_path)
+    assert run(bot, tmp_path, "продажи за декабрь") == ["sales", "report", "20261201", "20261231"]
+    assert run(bot, tmp_path, "только группы по складу центральный") == ["tune", "tune", "level=groups", "filter=склад:id-1"]
+    assert run(bot, tmp_path, "за ноябрь") == ["tune", "tune", "20261101", "20261130"]
+    assert said[1] == ("done", "Продажи и валовая прибыль, Центральный.")
 
 
-def test_talk_nearby_is_ignored(tmp_path):
-    bot, said, now = make(tmp_path)
-    bot.hear("сколько мы продали вчера")
-    bot.listen(); now[0] = 60; bot.hear("продажи за сегодня")
-    assert [kind for kind, _ in said] == ["listening"] and not (tmp_path / "command.txt").exists()
+def test_new_catalog_is_noticed(tmp_path):
+    bot, _ = make(tmp_path)
+    assert not bot.bridge.catalog().items
+    (tmp_path / "catalog.txt").write_text("группа\tid-2\tБакалея\n", encoding="utf-8")
+    assert run(bot, tmp_path, "остатки бакалея") == ["stock", "report", "filter=группа:id-2"]
 
 
-def test_not_understood(tmp_path):
-    bot, said, _ = make(tmp_path)
-    bot.hear("уан продажи за тридцать первое ноября"); bot.hear("уан привет")
-    assert [kind for kind, _ in said] == ["bad_date", "unknown"]
+def test_talk_and_wrong_date(tmp_path):
+    bot, said = make(tmp_path)
+    bot.hear("за ноябрь"); bot.hear("привет как дела у тебя")
+    assert said == [] and not (tmp_path / "command.txt").exists()
+    bot.hear("продажи за тридцать первое ноября")
+    assert said == [("bad_date", "Такой даты нет.")]
 
 
 def test_one_closed_or_refused(tmp_path):
-    bot, said, _ = make(tmp_path)
+    bot, said = make(tmp_path)
     original = bot.bridge.wait
     bot.bridge.wait = lambda number: original(number, pickup=0.3)
-    bot.hear("уан покажи остатки")
+    bot.hear("покажи остатки")
     assert said[-1] == ("error", "ONE не отвечает. Откройте программу.")
     assert not (tmp_path / "command.txt").exists()
-    one = FakeOne(tmp_path, "ERROR"); one.start()
-    bot.hear("уан покажи остатки"); one.join()
+    run(bot, tmp_path, "покажи остатки", "ERROR")
     assert said[-1][0] == "error"

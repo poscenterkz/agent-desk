@@ -33,7 +33,7 @@ class Microphone(threading.Thread):
             blocks: queue.Queue[bytes] = queue.Queue()
             with sounddevice.RawInputStream(samplerate=RATE, blocksize=1600, dtype="int16", channels=1,
                                             callback=lambda data, *_: blocks.put(bytes(data))):
-                self.on_status("Скажите «Уан» или нажмите кнопку")
+                self.on_status("Слушаю. Скажите, например: продажи за декабрь")
                 while True:
                     sound = np.frombuffer(blocks.get(), np.int16).astype(np.float32) / 32768
                     for text in listener.feed(sound):
@@ -45,24 +45,23 @@ class Microphone(threading.Thread):
 def run_window() -> None:
     import tkinter as tk
 
-    config = load_config()
-    jobs: queue.Queue = queue.Queue()
+    jobs: queue.Queue[str] = queue.Queue()
     lines: queue.Queue[str] = queue.Queue()
     heard: queue.Queue[str] = queue.Queue()
+    listening = threading.Event()
+    listening.set()
 
     def on_text(text: str) -> None:
-        heard.put(text)
-        jobs.put(("hear", text))
+        if listening.is_set():
+            heard.put(text)
+            jobs.put(text)
 
-    microphone = Microphone(on_text, lines.put)
-
-    assistant = Assistant(config, OneBridge(DATA), lambda _, text: lines.put(text))
+    assistant = Assistant(load_config(), OneBridge(DATA), lambda _, text: lines.put(text))
 
     def worker() -> None:
         while True:
-            action, value = jobs.get()
             try:
-                assistant.listen() if action == "listen" else assistant.hear(value)
+                assistant.hear(jobs.get())
             except Exception as error:  # noqa: BLE001 - помощник не должен падать от одной команды
                 lines.put(f"Ошибка: {error}")
 
@@ -72,10 +71,21 @@ def run_window() -> None:
     root.resizable(False, False)
     status = tk.StringVar(value="Загружаюсь…")
     last = tk.StringVar()
-    tk.Button(root, text="Говорите", font=("Segoe UI", 14), width=18,
-              command=lambda: jobs.put(("listen", ""))).pack(padx=12, pady=(12, 6))
-    tk.Label(root, textvariable=status, font=("Segoe UI", 10), wraplength=260).pack(padx=12, pady=(0, 4))
-    tk.Label(root, textvariable=last, font=("Segoe UI", 9), fg="gray", wraplength=260).pack(padx=12, pady=(0, 12))
+    switch = tk.StringVar(value="Не слушать")
+
+    def toggle() -> None:
+        if listening.is_set():
+            listening.clear()
+            switch.set("Слушать")
+            lines.put("Не слушаю.")
+        else:
+            listening.set()
+            switch.set("Не слушать")
+            lines.put("Слушаю.")
+
+    tk.Button(root, textvariable=switch, font=("Segoe UI", 12), width=18, command=toggle).pack(padx=12, pady=(12, 6))
+    tk.Label(root, textvariable=status, font=("Segoe UI", 10), wraplength=300).pack(padx=12, pady=(0, 4))
+    tk.Label(root, textvariable=last, font=("Segoe UI", 9), fg="gray", wraplength=300).pack(padx=12, pady=(0, 12))
 
     def refresh() -> None:
         while not lines.empty():
@@ -85,14 +95,14 @@ def run_window() -> None:
         root.after(100, refresh)
 
     threading.Thread(target=worker, daemon=True).start()
-    microphone.start()
+    Microphone(on_text, lines.put).start()
     refresh()
     root.mainloop()
 
 
 def run_text() -> None:
     assistant = Assistant(load_config(), OneBridge(DATA), lambda _, text: print("One:", text))
-    print("Пишите команды, например: уан дай продажи за декабрь")
+    print("Пишите команды, например: продажи за декабрь")
     for line in sys.stdin:
         assistant.hear(line)
 

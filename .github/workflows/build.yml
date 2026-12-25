@@ -40,18 +40,15 @@ jobs:
           python -m pip install -q piper-tts
           voices="ru_RU-denis-medium ru_RU-dmitri-medium ru_RU-irina-medium ru_RU-ruslan-medium"
           python -m piper.download_voices $voices
-          for name in уан джарвис; do
-            echo "=== Обращение: $name"
-            python make_phrases.py "speech-$name" "$name" $(for v in $voices; do echo $v.onnx; done)
-            python check_speech.py "speech-$name"
-          done
+          python make_phrases.py speech-check $(for v in $voices; do echo $v.onnx; done)
+          python check_speech.py speech-check
       - name: Собрать программу
         run: pyinstaller --noconfirm --noconsole --name OneVoice --collect-all sherpa_onnx --collect-all _sounddevice_data --add-data "model;model" --add-data "commands.json;." app.py
       - name: Проверить собранную программу в папке с русским именем
         shell: pwsh
         run: |
           Copy-Item -Recurse dist\OneVoice "$env:RUNNER_TEMP\Проверка голоса"
-          $wav = (Resolve-Path speech-джарвис\0.wav).Path
+          $wav = (Resolve-Path speech-check\0.wav).Path
           $p = Start-Process "$env:RUNNER_TEMP\Проверка голоса\OneVoice.exe" -ArgumentList '--self-test', $wav -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Программа зависла' }
           if ($p.ExitCode -ne 0) { throw "Код выхода $($p.ExitCode)" }

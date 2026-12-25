@@ -7,6 +7,9 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from difflib import SequenceMatcher
 
+from words import normalize
+from words import stem as _stem
+
 MONTHS = [
     ("январ",), ("феврал",), ("март",), ("апрел",), ("май", "мая", "мае"), ("июн",),
     ("июл",), ("август",), ("сентябр",), ("октябр",), ("ноябр",), ("декабр",),
@@ -32,18 +35,6 @@ class Period:
     start: date
     end: date
     label: str
-
-
-@dataclass(frozen=True)
-class Request:
-    command: dict
-    period: Period | None
-
-
-def normalize(text: str) -> str:
-    text = text.lower().replace("ё", "е")
-    text = re.sub(r"\s+", " ", re.sub(r"[^а-яa-z0-9 ]", " ", text)).strip()
-    return re.sub(r"\bза(?=(?:поза)?вчера\b|сегодня\b)", "за ", text)  # распознаватель сливает: «завчера»
 
 
 def _month_of(word: str) -> int | None:
@@ -172,18 +163,8 @@ def parse_period(text: str, today: date) -> Period | None:
     return None
 
 
-_ENDINGS = sorted("""ями ами ого его ому ему ыми ими иях ях ах ам ям ов ев ей ой ый ий ая яя ое ее ые ие
-    ую юю ия ию ии ью ом ем а я о е ы и у ю ь""".split(), key=len, reverse=True)
 _FILLERS = set("""по на за с со без в и не что чего как мы нам мне кто кому дай дайте покажи покажите открой
     откройте сделай сформируй отчет отчеты список журнал""".split())
-
-
-def _stem(word: str) -> str:
-    """Отбрасывает окончание: распознаватель часто слышит «кассовая» вместо «кассовую»."""
-    for ending in _ENDINGS:
-        if word.endswith(ending) and len(word) - len(ending) >= 3:
-            return word[: -len(ending)]
-    return word
 
 
 def _stems(text: str) -> set[str]:
@@ -195,13 +176,11 @@ def _ratio(first: str, second: str) -> float:
     return SequenceMatcher(None, first, second, autojunk=False).ratio()
 
 
-def _likeness(stem: str, heard: set[str]) -> float:
-    if stem in heard:
+def _alike(first: str, second: str) -> float:
+    if first == second:
         return 1.0
-    if len(stem) < 5:
-        return 0.0
-    best = max((_ratio(stem, word) for word in heard if len(word) >= 5), default=0.0)
-    return best if best >= 0.8 else 0.0
+    ratio = _ratio(first, second) if min(len(first), len(second)) >= 5 else 0.0
+    return ratio if ratio >= 0.8 else 0.0
 
 
 def _glued(phrase: list[str], words: list[str]) -> tuple[float, set[int]]:
@@ -217,76 +196,39 @@ def _glued(phrase: list[str], words: list[str]) -> tuple[float, set[int]]:
     return best if best[0] >= 0.85 else (0.0, set())
 
 
-def _match(text: str, commands: list[dict]) -> tuple[dict, set[int]] | None:
-    """Побеждает фраза, в которой совпало больше слов, а среди равных самая похожая."""
+def match_commands(text: str, commands: list[dict]) -> list[tuple[dict, set[int]]]:
+    """Подходящие команды и номера слов, которые к ним относятся, лучшая первой.
+
+    Побеждает фраза, в которой совпало больше слов, а среди равных самая похожая.
+    """
     words = normalize(text).split()
-    heard = {_stem(w) for w in words}
-    best = None
+    heard = [_stem(w) for w in words]
+    found = []
     for command in commands:
         for phrase in command["phrases"]:
-            stems = _stems(phrase)
-            likeness, used = min(_likeness(s, heard) for s in stems), set()
-            if not likeness:
+            stems, used, likeness = _stems(phrase), set(), 1.0
+            for stem in stems:
+                closest, number = max(((_alike(stem, h), -i) for i, h in enumerate(heard)), default=(0.0, 0))
+                likeness = min(likeness, closest)
+                used.add(-number)
+            glued = not likeness
+            if glued:
                 likeness, used = _glued(normalize(phrase).split(), words)
-            score = (len(stems), not used, likeness, sum(map(len, stems)))
-            if likeness and (best is None or score > best[0]):
-                best = (score, command, used)
-    return best[1:] if best else None
+            score = (len(stems), not glued, likeness, sum(map(len, stems)))
+            if likeness:
+                found.append((score, command, used))
+    found.sort(key=lambda item: item[0], reverse=True)
+    return [item[1:] for item in found]
 
 
 def find_command(text: str, commands: list[dict]) -> dict | None:
-    found = _match(text, commands)
-    return found[0] if found else None
+    found = match_commands(text, commands)
+    return found[0][0] if found else None
 
 
-_PERIOD_WORD = re.compile(r"сегодня\w*|позавчера|вчера\w*|прошл\w+|предыдущ\w+|последн\w+|текущ\w+|эт\w+|недел\w+|"
-                          r"месяц\w*|квартал\w*|год\w*|дн\w+|день|двадцать|тридцать|\d+")
+_NAME = re.compile(r"^(?:(?:ну|эй|так) )?(?:уан|ван|вон|уон|джарвис)(?: |$)")
 
 
-def is_whole_command(text: str, commands: list[dict]) -> bool:
-    """Фраза состоит только из слов команды и периода. Обычный разговор так не выглядит."""
-    found = _match(text, commands)
-    if not found:
-        return False
-    known = {_stem(w) for c in commands for p in c["phrases"] for w in normalize(p).split()}
-    words = normalize(text).split()
-    strange = [w for i, w in enumerate(words) if not (
-        i in found[1] or w in _FILLERS or _PERIOD_WORD.fullmatch(w) or w in _COUNTS or _month_of(w)
-        or _ordinal(w) or _likeness(_stem(w), known))]
-    return len(strange) <= len(words) // 4
-
-
-_NAME = re.compile(r"(?:(?:ну|эй|так) )?(?:[ую][аоэ]н|в[ао]н|у [ао]н|one|van|wan)(?: |$)")
-# Так распознаватель пишет короткое «Уан»: он, фон, план, пон, улан, фонд. Это обычные слова,
-# поэтому после них принимаем только фразу, целиком похожую на команду.
-_LIKE_NAME = re.compile(r"(?!диван|экран|кран)(?=\w{1,5}\b)\w{0,3}[аоу]+р?[нм]?[дтьо]?(?: |$)")
-
-
-def after_wake_word(text: str, config: dict) -> str | None:
-    """Возвращает часть фразы после обращения или None, если обращения не было."""
-    clean = normalize(text)
-    if match := _NAME.match(clean):
-        return clean[match.end():]
-    words = clean.split()
-    names = {normalize(w) for w in config["wake_words"]}
-    for i, word in enumerate(words):
-        if word in names:
-            return " ".join(words[i + 1:])
-    if match := _LIKE_NAME.match(clean):
-        rest = clean[match.end():]
-        if rest and is_whole_command(rest, config["commands"]):
-            return rest
-        if not rest and match[0][-1] == "н":
-            return ""
-    return None
-
-
-def understand(text: str, commands: list[dict], today: date | None = None) -> Request | None:
-    today = today or date.today()
-    command = find_command(text, commands)
-    if command is None:
-        return None
-    period = None
-    if command.get("period"):
-        period = parse_period(text, today) or Period(today, today, "за сегодня")
-    return Request(command, period)
+def without_name(text: str) -> str:
+    """Имя говорить не нужно, но если его сказали, команда всё равно должна сработать."""
+    return _NAME.sub("", normalize(text))
