@@ -1,0 +1,53 @@
+name: Сборка One Voice
+
+on:
+  push:
+    branches: [main, one-voice]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Установить зависимости
+        run: python -m pip install vosk==0.3.45 sounddevice pyinstaller pytest numpy
+      - name: Проверки
+        run: python -m pytest -q
+      - name: Модель распознавания речи
+        shell: bash
+        run: |
+          curl -fsSL --retry 5 -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
+          python -m zipfile -e model.zip .
+          mv vosk-model-small-ru-0.22 model
+      - name: Проверка на слух
+        continue-on-error: true
+        shell: bash
+        run: |
+          python -m pip install -q piper-tts
+          python -m piper.download_voices ru_RU-denis-medium
+          for wake in уан джарвис; do
+            echo "=== Обращение: $wake"
+            python make_phrases.py "speech-$wake" ru_RU-denis-medium "$wake"
+            python check_speech.py "speech-$wake" 2>&1 | grep -v "^LOG"
+          done
+      - name: Собрать программу
+        run: pyinstaller --noconfirm --noconsole --name OneVoice --collect-all vosk --collect-all _sounddevice_data --add-data "model;model" --add-data "commands.json;." app.py
+      - name: Проверить собранную программу
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\OneVoice\OneVoice.exe -ArgumentList '--self-test' -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Программа зависла' }
+          if ($p.ExitCode -ne 0) { throw "Код выхода $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OneVoice
+          path: dist/OneVoice
